@@ -1,0 +1,303 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarFooter,
+  SidebarMenuSub,
+  SidebarMenuSubItem,
+  SidebarMenuSubButton,
+} from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  ChevronDown,
+  ChevronRight,
+  Plus,
+  Home,
+  Inbox,
+  Star,
+  CheckSquare,
+  Folder,
+  ListTodo,
+  Settings,
+  LogOut,
+} from "lucide-react";
+import { Link, useLocation } from "wouter";
+import { useAuth } from "@/hooks/useAuth";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import type { Space, Folder as FolderType, List } from "@shared/schema";
+
+interface SpaceWithDetails extends Space {
+  folders?: (FolderType & { lists?: List[] })[];
+  lists?: List[];
+}
+
+export function AppSidebar() {
+  const { user } = useAuth();
+  const [location] = useLocation();
+  const [expandedSpaces, setExpandedSpaces] = useState<Set<string>>(new Set());
+  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
+
+  const { data: workspace } = useQuery<{ id: string; name: string }>({
+    queryKey: ["/api/workspaces/current"],
+  });
+
+  const { data: spaces = [] } = useQuery<SpaceWithDetails[]>({
+    queryKey: workspace ? ["/api/workspaces", workspace.id, "spaces"] : null,
+    enabled: !!workspace,
+  });
+
+  const toggleSpace = (spaceId: string) => {
+    setExpandedSpaces((prev) => {
+      const next = new Set(prev);
+      if (next.has(spaceId)) {
+        next.delete(spaceId);
+      } else {
+        next.add(spaceId);
+      }
+      return next;
+    });
+  };
+
+  const toggleFolder = (folderId: string) => {
+    setExpandedFolders((prev) => {
+      const next = new Set(prev);
+      if (next.has(folderId)) {
+        next.delete(folderId);
+      } else {
+        next.add(folderId);
+      }
+      return next;
+    });
+  };
+
+  const getUserInitials = (user: any) => {
+    if (!user) return "U";
+    const first = user.firstName?.[0] || "";
+    const last = user.lastName?.[0] || "";
+    return (first + last) || user.email?.[0]?.toUpperCase() || "U";
+  };
+
+  return (
+    <Sidebar>
+      <SidebarHeader className="border-b border-sidebar-border p-4">
+        <div className="flex items-center justify-between gap-2">
+          <Link href="/">
+            <a className="flex items-center gap-2 hover-elevate rounded-md px-2 py-1.5" data-testid="link-home">
+              <div className="h-6 w-6 rounded bg-primary flex items-center justify-center text-primary-foreground font-semibold text-sm">
+                W
+              </div>
+              <span className="font-semibold text-sm truncate">
+                {workspace?.name || "My Workspace"}
+              </span>
+            </a>
+          </Link>
+        </div>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild data-active={location === "/"}>
+                <Link href="/">
+                  <a className="flex items-center gap-2" data-testid="link-dashboard">
+                    <Home className="h-4 w-4" />
+                    <span>Home</span>
+                  </a>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild data-active={location === "/inbox"}>
+                <Link href="/inbox">
+                  <a className="flex items-center gap-2" data-testid="link-inbox">
+                    <Inbox className="h-4 w-4" />
+                    <span>Inbox</span>
+                  </a>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel className="flex items-center justify-between">
+            <span>Favorites</span>
+            <Button size="icon" variant="ghost" className="h-5 w-5" data-testid="button-add-favorite">
+              <Star className="h-3 w-3" />
+            </Button>
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {spaces.filter((s) => s.isFavorite).map((space) => (
+                <SidebarMenuItem key={space.id}>
+                  <SidebarMenuButton asChild>
+                    <Link href={`/space/${space.id}`}>
+                      <a className="flex items-center gap-2" data-testid={`link-favorite-${space.id}`}>
+                        <div
+                          className="h-2 w-2 rounded-sm"
+                          style={{ backgroundColor: space.color || "#7B68EE" }}
+                        />
+                        <span className="truncate">{space.name}</span>
+                      </a>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel className="flex items-center justify-between">
+            <span>Spaces</span>
+            <Button size="icon" variant="ghost" className="h-5 w-5" data-testid="button-add-space">
+              <Plus className="h-3 w-3" />
+            </Button>
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {spaces.map((space) => (
+                <Collapsible
+                  key={space.id}
+                  open={expandedSpaces.has(space.id)}
+                  onOpenChange={() => toggleSpace(space.id)}
+                >
+                  <SidebarMenuItem>
+                    <div className="flex items-center w-full gap-1">
+                      <CollapsibleTrigger asChild>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-6 w-6 shrink-0"
+                          data-testid={`button-toggle-space-${space.id}`}
+                        >
+                          {expandedSpaces.has(space.id) ? (
+                            <ChevronDown className="h-3 w-3" />
+                          ) : (
+                            <ChevronRight className="h-3 w-3" />
+                          )}
+                        </Button>
+                      </CollapsibleTrigger>
+                      <SidebarMenuButton asChild className="flex-1">
+                        <Link href={`/space/${space.id}`}>
+                          <a className="flex items-center gap-2 flex-1" data-testid={`link-space-${space.id}`}>
+                            <div
+                              className="h-2 w-2 rounded-sm shrink-0"
+                              style={{ backgroundColor: space.color || "#7B68EE" }}
+                            />
+                            <span className="truncate">{space.name}</span>
+                          </a>
+                        </Link>
+                      </SidebarMenuButton>
+                    </div>
+                    <CollapsibleContent>
+                      <SidebarMenuSub>
+                        {space.folders?.map((folder) => (
+                          <Collapsible
+                            key={folder.id}
+                            open={expandedFolders.has(folder.id)}
+                            onOpenChange={() => toggleFolder(folder.id)}
+                          >
+                            <SidebarMenuSubItem>
+                              <div className="flex items-center w-full gap-1">
+                                <CollapsibleTrigger asChild>
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-6 w-6 shrink-0"
+                                    data-testid={`button-toggle-folder-${folder.id}`}
+                                  >
+                                    {expandedFolders.has(folder.id) ? (
+                                      <ChevronDown className="h-3 w-3" />
+                                    ) : (
+                                      <ChevronRight className="h-3 w-3" />
+                                    )}
+                                  </Button>
+                                </CollapsibleTrigger>
+                                <SidebarMenuSubButton asChild className="flex-1">
+                                  <span className="flex items-center gap-2">
+                                    <Folder className="h-3 w-3" />
+                                    <span className="truncate">{folder.name}</span>
+                                  </span>
+                                </SidebarMenuSubButton>
+                              </div>
+                              <CollapsibleContent>
+                                <SidebarMenuSub>
+                                  {folder.lists?.map((list) => (
+                                    <SidebarMenuSubItem key={list.id}>
+                                      <SidebarMenuSubButton asChild>
+                                        <Link href={`/list/${list.id}`}>
+                                          <a className="flex items-center gap-2 pl-6" data-testid={`link-list-${list.id}`}>
+                                            <ListTodo className="h-3 w-3" />
+                                            <span className="truncate">{list.name}</span>
+                                          </a>
+                                        </Link>
+                                      </SidebarMenuSubButton>
+                                    </SidebarMenuSubItem>
+                                  ))}
+                                </SidebarMenuSub>
+                              </CollapsibleContent>
+                            </SidebarMenuSubItem>
+                          </Collapsible>
+                        ))}
+                        {space.lists?.map((list) => (
+                          <SidebarMenuSubItem key={list.id}>
+                            <SidebarMenuSubButton asChild>
+                              <Link href={`/list/${list.id}`}>
+                                <a className="flex items-center gap-2" data-testid={`link-list-${list.id}`}>
+                                  <ListTodo className="h-3 w-3" />
+                                  <span className="truncate">{list.name}</span>
+                                </a>
+                              </Link>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                        ))}
+                      </SidebarMenuSub>
+                    </CollapsibleContent>
+                  </SidebarMenuItem>
+                </Collapsible>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarFooter className="border-t border-sidebar-border p-2">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild>
+              <a
+                href="/api/logout"
+                className="flex items-center gap-2 w-full"
+                data-testid="button-logout"
+              >
+                <Avatar className="h-7 w-7">
+                  <AvatarImage src={user?.profileImageUrl || ""} />
+                  <AvatarFallback className="text-xs">{getUserInitials(user)}</AvatarFallback>
+                </Avatar>
+                <div className="flex flex-col flex-1 min-w-0">
+                  <span className="text-xs font-medium truncate">
+                    {user?.firstName || user?.lastName
+                      ? `${user.firstName || ""} ${user.lastName || ""}`.trim()
+                      : user?.email || "User"}
+                  </span>
+                </div>
+                <LogOut className="h-3 w-3 shrink-0" />
+              </a>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </Sidebar>
+  );
+}

@@ -1,15 +1,525 @@
-import type { Express } from "express";
+import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
+import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import {
+  insertWorkspaceSchema,
+  insertSpaceSchema,
+  insertFolderSchema,
+  insertListSchema,
+  insertTaskSchema,
+  updateTaskSchema,
+  insertTagSchema,
+  insertCustomFieldSchema,
+  insertCustomFieldValueSchema,
+  insertCommentSchema,
+} from "@shared/schema";
+
+interface AuthRequest extends Request {
+  user?: {
+    claims?: {
+      sub: string;
+      email?: string;
+    };
+  };
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  // Auth middleware
+  await setupAuth(app);
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Workspace routes
+  app.post("/api/workspaces", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const data = insertWorkspaceSchema.parse(req.body);
+      const workspace = await storage.createWorkspace(data, userId);
+      res.json(workspace);
+    } catch (error: any) {
+      console.error("Error creating workspace:", error);
+      res.status(400).json({ message: error.message || "Failed to create workspace" });
+    }
+  });
+
+  app.get("/api/workspaces/current", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      let workspace = await storage.getCurrentWorkspace(userId);
+
+      // Create default workspace if none exists
+      if (!workspace) {
+        workspace = await storage.createWorkspace({ name: "My Workspace" }, userId);
+      }
+
+      res.json(workspace);
+    } catch (error) {
+      console.error("Error fetching current workspace:", error);
+      res.status(500).json({ message: "Failed to fetch workspace" });
+    }
+  });
+
+  app.get("/api/workspaces/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const workspace = await storage.getWorkspace(req.params.id);
+      if (!workspace) {
+        return res.status(404).json({ message: "Workspace not found" });
+      }
+      res.json(workspace);
+    } catch (error) {
+      console.error("Error fetching workspace:", error);
+      res.status(500).json({ message: "Failed to fetch workspace" });
+    }
+  });
+
+  app.get("/api/workspaces/:id/spaces", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const spaces = await storage.getWorkspaceSpaces(req.params.id);
+
+      // Get folders and lists for each space
+      const spacesWithDetails = await Promise.all(
+        spaces.map(async (space) => {
+          const folders = await storage.getSpaceFolders(space.id);
+          const spaceLists = await storage.getSpaceLists(space.id);
+
+          const foldersWithLists = await Promise.all(
+            folders.map(async (folder) => {
+              const lists = await storage.getFolderLists(folder.id);
+              return { ...folder, lists };
+            })
+          );
+
+          return {
+            ...space,
+            folders: foldersWithLists,
+            lists: spaceLists.filter((l) => !l.folderId),
+          };
+        })
+      );
+
+      res.json(spacesWithDetails);
+    } catch (error) {
+      console.error("Error fetching spaces:", error);
+      res.status(500).json({ message: "Failed to fetch spaces" });
+    }
+  });
+
+  app.get("/api/workspaces/:id/my-tasks", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const tasks = await storage.getUserTasks(userId, req.params.id);
+      res.json(tasks);
+    } catch (error) {
+      console.error("Error fetching user tasks:", error);
+      res.status(500).json({ message: "Failed to fetch tasks" });
+    }
+  });
+
+  app.get("/api/workspaces/:id/recent-activity", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      // Placeholder for recent activity
+      res.json([]);
+    } catch (error) {
+      console.error("Error fetching recent activity:", error);
+      res.status(500).json({ message: "Failed to fetch recent activity" });
+    }
+  });
+
+  // Space routes
+  app.post("/api/spaces", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const data = insertSpaceSchema.parse(req.body);
+      const space = await storage.createSpace(data);
+      res.json(space);
+    } catch (error: any) {
+      console.error("Error creating space:", error);
+      res.status(400).json({ message: error.message || "Failed to create space" });
+    }
+  });
+
+  app.get("/api/spaces/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const space = await storage.getSpace(req.params.id);
+      if (!space) {
+        return res.status(404).json({ message: "Space not found" });
+      }
+
+      const folders = await storage.getSpaceFolders(space.id);
+      const spaceLists = await storage.getSpaceLists(space.id);
+
+      const foldersWithLists = await Promise.all(
+        folders.map(async (folder) => {
+          const lists = await storage.getFolderLists(folder.id);
+          return { ...folder, lists };
+        })
+      );
+
+      res.json({
+        ...space,
+        folders: foldersWithLists,
+        lists: spaceLists.filter((l) => !l.folderId),
+      });
+    } catch (error) {
+      console.error("Error fetching space:", error);
+      res.status(500).json({ message: "Failed to fetch space" });
+    }
+  });
+
+  app.patch("/api/spaces/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const updated = await storage.updateSpace(req.params.id, req.body);
+      if (!updated) {
+        return res.status(404).json({ message: "Space not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating space:", error);
+      res.status(500).json({ message: "Failed to update space" });
+    }
+  });
+
+  app.delete("/api/spaces/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      await storage.deleteSpace(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting space:", error);
+      res.status(500).json({ message: "Failed to delete space" });
+    }
+  });
+
+  // Folder routes
+  app.post("/api/folders", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const data = insertFolderSchema.parse(req.body);
+      const folder = await storage.createFolder(data);
+      res.json(folder);
+    } catch (error: any) {
+      console.error("Error creating folder:", error);
+      res.status(400).json({ message: error.message || "Failed to create folder" });
+    }
+  });
+
+  app.delete("/api/folders/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      await storage.deleteFolder(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting folder:", error);
+      res.status(500).json({ message: "Failed to delete folder" });
+    }
+  });
+
+  // List routes
+  app.post("/api/lists", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const data = insertListSchema.parse(req.body);
+      const list = await storage.createList(data);
+      res.json(list);
+    } catch (error: any) {
+      console.error("Error creating list:", error);
+      res.status(400).json({ message: error.message || "Failed to create list" });
+    }
+  });
+
+  app.get("/api/lists/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const list = await storage.getList(req.params.id);
+      if (!list) {
+        return res.status(404).json({ message: "List not found" });
+      }
+      res.json(list);
+    } catch (error) {
+      console.error("Error fetching list:", error);
+      res.status(500).json({ message: "Failed to fetch list" });
+    }
+  });
+
+  app.get("/api/lists/:id/tasks", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const tasks = await storage.getListTasks(req.params.id);
+
+      // Get additional details for each task
+      const tasksWithDetails = await Promise.all(
+        tasks.map(async (task) => {
+          const [assignee, creator, comments, subtasks] = await Promise.all([
+            task.assigneeId ? storage.getUser(task.assigneeId) : null,
+            storage.getUser(task.creatorId),
+            storage.getTaskComments(task.id),
+            storage.getListTasks(req.params.id).then((allTasks) =>
+              allTasks.filter((t) => t.parentTaskId === task.id)
+            ),
+          ]);
+
+          const commentsWithUsers = await Promise.all(
+            comments.map(async (comment) => {
+              const user = await storage.getUser(comment.userId);
+              return { ...comment, user };
+            })
+          );
+
+          return {
+            ...task,
+            assignee: assignee || undefined,
+            creator,
+            comments: commentsWithUsers,
+            subtasks,
+          };
+        })
+      );
+
+      res.json(tasksWithDetails);
+    } catch (error) {
+      console.error("Error fetching list tasks:", error);
+      res.status(500).json({ message: "Failed to fetch tasks" });
+    }
+  });
+
+  app.delete("/api/lists/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      await storage.deleteList(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting list:", error);
+      res.status(500).json({ message: "Failed to delete list" });
+    }
+  });
+
+  // Task routes
+  app.post("/api/tasks", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const data = insertTaskSchema.parse(req.body);
+      const task = await storage.createTask(data, userId);
+
+      // Broadcast task creation via WebSocket
+      broadcastToList(data.listId, {
+        type: "task_created",
+        task,
+      });
+
+      res.json(task);
+    } catch (error: any) {
+      console.error("Error creating task:", error);
+      res.status(400).json({ message: error.message || "Failed to create task" });
+    }
+  });
+
+  app.get("/api/tasks/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const task = await storage.getTask(req.params.id);
+      if (!task) {
+        return res.status(404).json({ message: "Task not found" });
+      }
+
+      const [assignee, creator, comments, subtasks] = await Promise.all([
+        task.assigneeId ? storage.getUser(task.assigneeId) : null,
+        storage.getUser(task.creatorId),
+        storage.getTaskComments(task.id),
+        storage.getListTasks(task.listId).then((allTasks) =>
+          allTasks.filter((t) => t.parentTaskId === task.id)
+        ),
+      ]);
+
+      const commentsWithUsers = await Promise.all(
+        comments.map(async (comment) => {
+          const user = await storage.getUser(comment.userId);
+          return { ...comment, user };
+        })
+      );
+
+      res.json({
+        ...task,
+        assignee: assignee || undefined,
+        creator,
+        comments: commentsWithUsers,
+        subtasks,
+      });
+    } catch (error) {
+      console.error("Error fetching task:", error);
+      res.status(500).json({ message: "Failed to fetch task" });
+    }
+  });
+
+  app.patch("/api/tasks/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const data = updateTaskSchema.parse(req.body);
+      const updated = await storage.updateTask(req.params.id, data);
+      if (!updated) {
+        return res.status(404).json({ message: "Task not found" });
+      }
+
+      // Broadcast task update via WebSocket
+      broadcastToList(updated.listId, {
+        type: "task_updated",
+        task: updated,
+      });
+
+      res.json(updated);
+    } catch (error: any) {
+      console.error("Error updating task:", error);
+      res.status(400).json({ message: error.message || "Failed to update task" });
+    }
+  });
+
+  app.delete("/api/tasks/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const task = await storage.getTask(req.params.id);
+      if (task) {
+        await storage.deleteTask(req.params.id);
+        // Broadcast task deletion via WebSocket
+        broadcastToList(task.listId, {
+          type: "task_deleted",
+          taskId: req.params.id,
+        });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting task:", error);
+      res.status(500).json({ message: "Failed to delete task" });
+    }
+  });
+
+  // Comment routes
+  app.post("/api/tasks/:id/comments", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const data = insertCommentSchema.parse({ ...req.body, taskId: req.params.id });
+      const comment = await storage.createComment(data, userId);
+
+      const user = await storage.getUser(userId);
+      const commentWithUser = { ...comment, user };
+
+      // Broadcast comment via WebSocket
+      const task = await storage.getTask(req.params.id);
+      if (task) {
+        broadcastToList(task.listId, {
+          type: "comment_added",
+          comment: commentWithUser,
+        });
+      }
+
+      res.json(commentWithUser);
+    } catch (error: any) {
+      console.error("Error creating comment:", error);
+      res.status(400).json({ message: error.message || "Failed to create comment" });
+    }
+  });
+
+  // Tag routes
+  app.post("/api/tags", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const data = insertTagSchema.parse(req.body);
+      const tag = await storage.createTag(data);
+      res.json(tag);
+    } catch (error: any) {
+      console.error("Error creating tag:", error);
+      res.status(400).json({ message: error.message || "Failed to create tag" });
+    }
+  });
+
+  app.get("/api/workspaces/:id/tags", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const tags = await storage.getWorkspaceTags(req.params.id);
+      res.json(tags);
+    } catch (error) {
+      console.error("Error fetching tags:", error);
+      res.status(500).json({ message: "Failed to fetch tags" });
+    }
+  });
+
+  // Custom field routes
+  app.post("/api/custom-fields", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const data = insertCustomFieldSchema.parse(req.body);
+      const field = await storage.createCustomField(data);
+      res.json(field);
+    } catch (error: any) {
+      console.error("Error creating custom field:", error);
+      res.status(400).json({ message: error.message || "Failed to create custom field" });
+    }
+  });
+
+  app.get("/api/lists/:id/custom-fields", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const fields = await storage.getListCustomFields(req.params.id);
+      res.json(fields);
+    } catch (error) {
+      console.error("Error fetching custom fields:", error);
+      res.status(500).json({ message: "Failed to fetch custom fields" });
+    }
+  });
 
   const httpServer = createServer(app);
+
+  // WebSocket server for real-time updates
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+
+  interface ExtWebSocket extends WebSocket {
+    listId?: string;
+  }
+
+  wss.on('connection', (ws: ExtWebSocket) => {
+    ws.on('message', (message: string) => {
+      try {
+        const data = JSON.parse(message.toString());
+
+        if (data.type === 'subscribe' && data.listId) {
+          ws.listId = data.listId;
+        }
+      } catch (error) {
+        console.error('WebSocket message error:', error);
+      }
+    });
+
+    ws.on('close', () => {
+      // Clean up
+    });
+  });
+
+  function broadcastToList(listId: string, message: any) {
+    wss.clients.forEach((client) => {
+      const extClient = client as ExtWebSocket;
+      if (extClient.listId === listId && extClient.readyState === WebSocket.OPEN) {
+        extClient.send(JSON.stringify(message));
+      }
+    });
+  }
 
   return httpServer;
 }

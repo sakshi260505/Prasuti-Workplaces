@@ -1,18 +1,435 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { sql, relations } from "drizzle-orm";
+import {
+  index,
+  jsonb,
+  pgTable,
+  timestamp,
+  varchar,
+  text,
+  integer,
+  boolean,
+  pgEnum,
+} from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Session storage table (required for Replit Auth)
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// User storage table (required for Replit Auth)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+// Workspaces - Top level organization
+export const workspaces = pgTable("workspaces", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  ownerId: varchar("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
+// Workspace members - Users in a workspace
+export const workspaceMembers = pgTable("workspace_members", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  workspaceId: varchar("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: varchar("role", { length: 20 }).notNull().default("member"), // owner, admin, member
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Spaces - Major categories within a workspace
+export const spaces = pgTable("spaces", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  workspaceId: varchar("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  color: varchar("color", { length: 7 }).default("#7B68EE"), // hex color
+  isPrivate: boolean("is_private").default(false),
+  isFavorite: boolean("is_favorite").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Folders - Optional grouping within spaces
+export const folders = pgTable("folders", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  spaceId: varchar("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Lists - Collections of tasks
+export const lists = pgTable("lists", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  spaceId: varchar("space_id").references(() => spaces.id, { onDelete: "cascade" }),
+  folderId: varchar("folder_id").references(() => folders.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Priority and status enums
+export const priorityEnum = pgEnum("priority", ["urgent", "high", "normal", "low"]);
+export const taskStatusEnum = pgEnum("task_status", ["todo", "in_progress", "review", "done"]);
+export const customFieldTypeEnum = pgEnum("custom_field_type", ["text", "number", "date", "dropdown"]);
+
+// Tasks - Main actionable items
+export const tasks = pgTable("tasks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description"),
+  listId: varchar("list_id").notNull().references(() => lists.id, { onDelete: "cascade" }),
+  parentTaskId: varchar("parent_task_id").references((): any => tasks.id, { onDelete: "cascade" }), // for subtasks
+  status: taskStatusEnum("status").default("todo").notNull(),
+  priority: priorityEnum("priority").default("normal"),
+  dueDate: timestamp("due_date"),
+  assigneeId: varchar("assignee_id").references(() => users.id, { onDelete: "set null" }),
+  creatorId: varchar("creator_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  position: integer("position").default(0), // for ordering
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Task tags
+export const tags = pgTable("tags", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 50 }).notNull(),
+  color: varchar("color", { length: 7 }).notNull(),
+  workspaceId: varchar("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Task-Tag relationship
+export const taskTags = pgTable("task_tags", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  tagId: varchar("tag_id").notNull().references(() => tags.id, { onDelete: "cascade" }),
+});
+
+// Custom fields definition
+export const customFields = pgTable("custom_fields", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  type: customFieldTypeEnum("type").notNull(),
+  listId: varchar("list_id").notNull().references(() => lists.id, { onDelete: "cascade" }),
+  options: jsonb("options"), // for dropdown type
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Custom field values for tasks
+export const customFieldValues = pgTable("custom_field_values", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  customFieldId: varchar("custom_field_id").notNull().references(() => customFields.id, { onDelete: "cascade" }),
+  value: text("value"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Comments on tasks
+export const comments = pgTable("comments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  content: text("content").notNull(),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Task dependencies
+export const taskDependencies = pgTable("task_dependencies", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  dependsOnTaskId: varchar("depends_on_task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Relations
+export const usersRelations = relations(users, ({ many }) => ({
+  ownedWorkspaces: many(workspaces),
+  workspaceMemberships: many(workspaceMembers),
+  assignedTasks: many(tasks, { relationName: "assignee" }),
+  createdTasks: many(tasks, { relationName: "creator" }),
+  comments: many(comments),
+}));
+
+export const workspacesRelations = relations(workspaces, ({ one, many }) => ({
+  owner: one(users, {
+    fields: [workspaces.ownerId],
+    references: [users.id],
+  }),
+  members: many(workspaceMembers),
+  spaces: many(spaces),
+  tags: many(tags),
+}));
+
+export const workspaceMembersRelations = relations(workspaceMembers, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [workspaceMembers.workspaceId],
+    references: [workspaces.id],
+  }),
+  user: one(users, {
+    fields: [workspaceMembers.userId],
+    references: [users.id],
+  }),
+}));
+
+export const spacesRelations = relations(spaces, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [spaces.workspaceId],
+    references: [workspaces.id],
+  }),
+  folders: many(folders),
+  lists: many(lists),
+}));
+
+export const foldersRelations = relations(folders, ({ one, many }) => ({
+  space: one(spaces, {
+    fields: [folders.spaceId],
+    references: [spaces.id],
+  }),
+  lists: many(lists),
+}));
+
+export const listsRelations = relations(lists, ({ one, many }) => ({
+  space: one(spaces, {
+    fields: [lists.spaceId],
+    references: [spaces.id],
+  }),
+  folder: one(folders, {
+    fields: [lists.folderId],
+    references: [folders.id],
+  }),
+  tasks: many(tasks),
+  customFields: many(customFields),
+}));
+
+export const tasksRelations = relations(tasks, ({ one, many }) => ({
+  list: one(lists, {
+    fields: [tasks.listId],
+    references: [lists.id],
+  }),
+  parentTask: one(tasks, {
+    fields: [tasks.parentTaskId],
+    references: [tasks.id],
+    relationName: "subtasks",
+  }),
+  subtasks: many(tasks, { relationName: "subtasks" }),
+  assignee: one(users, {
+    fields: [tasks.assigneeId],
+    references: [users.id],
+    relationName: "assignee",
+  }),
+  creator: one(users, {
+    fields: [tasks.creatorId],
+    references: [users.id],
+    relationName: "creator",
+  }),
+  tags: many(taskTags),
+  customFieldValues: many(customFieldValues),
+  comments: many(comments),
+  dependencies: many(taskDependencies, { relationName: "task" }),
+  dependentTasks: many(taskDependencies, { relationName: "dependsOn" }),
+}));
+
+export const tagsRelations = relations(tags, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [tags.workspaceId],
+    references: [workspaces.id],
+  }),
+  taskTags: many(taskTags),
+}));
+
+export const taskTagsRelations = relations(taskTags, ({ one }) => ({
+  task: one(tasks, {
+    fields: [taskTags.taskId],
+    references: [tasks.id],
+  }),
+  tag: one(tags, {
+    fields: [taskTags.tagId],
+    references: [tags.id],
+  }),
+}));
+
+export const customFieldsRelations = relations(customFields, ({ one, many }) => ({
+  list: one(lists, {
+    fields: [customFields.listId],
+    references: [lists.id],
+  }),
+  values: many(customFieldValues),
+}));
+
+export const customFieldValuesRelations = relations(customFieldValues, ({ one }) => ({
+  task: one(tasks, {
+    fields: [customFieldValues.taskId],
+    references: [tasks.id],
+  }),
+  customField: one(customFields, {
+    fields: [customFieldValues.customFieldId],
+    references: [customFields.id],
+  }),
+}));
+
+export const commentsRelations = relations(comments, ({ one }) => ({
+  task: one(tasks, {
+    fields: [comments.taskId],
+    references: [tasks.id],
+  }),
+  user: one(users, {
+    fields: [comments.userId],
+    references: [users.id],
+  }),
+}));
+
+export const taskDependenciesRelations = relations(taskDependencies, ({ one }) => ({
+  task: one(tasks, {
+    fields: [taskDependencies.taskId],
+    references: [tasks.id],
+    relationName: "task",
+  }),
+  dependsOnTask: one(tasks, {
+    fields: [taskDependencies.dependsOnTaskId],
+    references: [tasks.id],
+    relationName: "dependsOn",
+  }),
+}));
+
+// Insert schemas
+export const upsertUserSchema = createInsertSchema(users).pick({
+  id: true,
+  email: true,
+  firstName: true,
+  lastName: true,
+  profileImageUrl: true,
+});
+
+export const insertWorkspaceSchema = createInsertSchema(workspaces).pick({
+  name: true,
+});
+
+export const insertSpaceSchema = createInsertSchema(spaces).pick({
+  name: true,
+  workspaceId: true,
+  color: true,
+  isPrivate: true,
+  isFavorite: true,
+});
+
+export const insertFolderSchema = createInsertSchema(folders).pick({
+  name: true,
+  spaceId: true,
+});
+
+export const insertListSchema = createInsertSchema(lists).pick({
+  name: true,
+  spaceId: true,
+  folderId: true,
+});
+
+export const insertTaskSchema = createInsertSchema(tasks).pick({
+  name: true,
+  description: true,
+  listId: true,
+  parentTaskId: true,
+  status: true,
+  priority: true,
+  dueDate: true,
+  assigneeId: true,
+  position: true,
+});
+
+export const updateTaskSchema = insertTaskSchema.partial();
+
+export const insertTagSchema = createInsertSchema(tags).pick({
+  name: true,
+  color: true,
+  workspaceId: true,
+});
+
+export const insertCustomFieldSchema = createInsertSchema(customFields).pick({
+  name: true,
+  type: true,
+  listId: true,
+  options: true,
+});
+
+export const insertCustomFieldValueSchema = createInsertSchema(customFieldValues).pick({
+  taskId: true,
+  customFieldId: true,
+  value: true,
+});
+
+export const insertCommentSchema = createInsertSchema(comments).pick({
+  content: true,
+  taskId: true,
+});
+
+// Type exports
+export type UpsertUser = z.infer<typeof upsertUserSchema>;
 export type User = typeof users.$inferSelect;
+
+export type InsertWorkspace = z.infer<typeof insertWorkspaceSchema>;
+export type Workspace = typeof workspaces.$inferSelect;
+
+export type InsertSpace = z.infer<typeof insertSpaceSchema>;
+export type Space = typeof spaces.$inferSelect;
+
+export type InsertFolder = z.infer<typeof insertFolderSchema>;
+export type Folder = typeof folders.$inferSelect;
+
+export type InsertList = z.infer<typeof insertListSchema>;
+export type List = typeof lists.$inferSelect;
+
+export type InsertTask = z.infer<typeof insertTaskSchema>;
+export type UpdateTask = z.infer<typeof updateTaskSchema>;
+export type Task = typeof tasks.$inferSelect;
+
+export type InsertTag = z.infer<typeof insertTagSchema>;
+export type Tag = typeof tags.$inferSelect;
+
+export type InsertCustomField = z.infer<typeof insertCustomFieldSchema>;
+export type CustomField = typeof customFields.$inferSelect;
+
+export type InsertCustomFieldValue = z.infer<typeof insertCustomFieldValueSchema>;
+export type CustomFieldValue = typeof customFieldValues.$inferSelect;
+
+export type InsertComment = z.infer<typeof insertCommentSchema>;
+export type Comment = typeof comments.$inferSelect;
+
+export type TaskDependency = typeof taskDependencies.$inferSelect;
+export type WorkspaceMember = typeof workspaceMembers.$inferSelect;
+
+// Extended types with relations for frontend use
+export type TaskWithDetails = Task & {
+  assignee?: User | null;
+  creator: User;
+  tags?: (Tag & { taskTags: any })[];
+  subtasks?: Task[];
+  comments?: (Comment & { user: User })[];
+  customFieldValues?: (CustomFieldValue & { customField: CustomField })[];
+};
+
+export type ListWithTasks = List & {
+  tasks: TaskWithDetails[];
+};
+
+export type SpaceWithLists = Space & {
+  lists: List[];
+  folders: (Folder & { lists: List[] })[];
+};
