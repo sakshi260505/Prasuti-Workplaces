@@ -12,6 +12,9 @@ import {
   customFieldValues,
   comments,
   taskDependencies,
+  chatChannels,
+  chatChannelMembers,
+  chatMessages,
   type User,
   type UpsertUser,
   type Workspace,
@@ -34,6 +37,11 @@ import {
   type Comment,
   type InsertComment,
   type WorkspaceMember,
+  type ChatChannel,
+  type InsertChatChannel,
+  type ChatChannelMember,
+  type ChatMessage,
+  type InsertChatMessage,
 } from "@shared/schema";
 import { db, hasDatabaseUrl } from "./db";
 import { eq, and, desc, asc, inArray } from "drizzle-orm";
@@ -103,6 +111,19 @@ export interface IStorage {
   // Task dependency operations
   addTaskDependency(taskId: string, dependsOnTaskId: string): Promise<void>;
   removeTaskDependency(taskId: string, dependsOnTaskId: string): Promise<void>;
+
+  // Chat channel operations
+  createChatChannel(channel: InsertChatChannel, createdBy: string): Promise<ChatChannel>;
+  getChatChannel(id: string): Promise<ChatChannel | undefined>;
+  getWorkspaceChatChannels(workspaceId: string, userId: string): Promise<ChatChannel[]>;
+  addChannelMember(channelId: string, userId: string): Promise<ChatChannelMember>;
+  removeChannelMember(channelId: string, userId: string): Promise<void>;
+  getChannelMembers(channelId: string): Promise<ChatChannelMember[]>;
+
+  // Chat message operations
+  createChatMessage(message: InsertChatMessage, userId: string): Promise<ChatMessage>;
+  getChannelMessages(channelId: string, limit?: number): Promise<ChatMessage[]>;
+  deleteChatMessage(id: string): Promise<void>;
 }
 
 // In-memory storage implementation for when DATABASE_URL is not configured
@@ -120,6 +141,9 @@ export class MemStorage implements IStorage {
   private customFieldValues: Map<string, CustomFieldValue> = new Map();
   private comments: Map<string, Comment> = new Map();
   private taskDependencies: Map<string, { id: string; taskId: string; dependsOnTaskId: string }> = new Map();
+  private chatChannels: Map<string, ChatChannel> = new Map();
+  private chatChannelMembers: Map<string, ChatChannelMember> = new Map();
+  private chatMessages: Map<string, ChatMessage> = new Map();
 
   async getUser(id: string): Promise<User | undefined> {
     return this.users.get(id);
@@ -431,6 +455,90 @@ export class MemStorage implements IStorage {
     if (entry) {
       this.taskDependencies.delete(entry[0]);
     }
+  }
+
+  async createChatChannel(channelData: InsertChatChannel, createdBy: string): Promise<ChatChannel> {
+    const id = generateId();
+    const channel: ChatChannel = {
+      id,
+      ...channelData,
+      createdBy,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.chatChannels.set(id, channel);
+    await this.addChannelMember(id, createdBy);
+    return channel;
+  }
+
+  async getChatChannel(id: string): Promise<ChatChannel | undefined> {
+    return this.chatChannels.get(id);
+  }
+
+  async getWorkspaceChatChannels(workspaceId: string, userId: string): Promise<ChatChannel[]> {
+    const userMemberships = Array.from(this.chatChannelMembers.values())
+      .filter(m => m.userId === userId)
+      .map(m => m.channelId);
+    
+    return Array.from(this.chatChannels.values())
+      .filter(c => c.workspaceId === workspaceId && userMemberships.includes(c.id))
+      .sort((a, b) => b.updatedAt!.getTime() - a.updatedAt!.getTime());
+  }
+
+  async addChannelMember(channelId: string, userId: string): Promise<ChatChannelMember> {
+    const id = generateId();
+    const member: ChatChannelMember = {
+      id,
+      channelId,
+      userId,
+      joinedAt: new Date(),
+    };
+    this.chatChannelMembers.set(id, member);
+    return member;
+  }
+
+  async removeChannelMember(channelId: string, userId: string): Promise<void> {
+    const entry = Array.from(this.chatChannelMembers.entries())
+      .find(([_, m]) => m.channelId === channelId && m.userId === userId);
+    if (entry) {
+      this.chatChannelMembers.delete(entry[0]);
+    }
+  }
+
+  async getChannelMembers(channelId: string): Promise<ChatChannelMember[]> {
+    return Array.from(this.chatChannelMembers.values())
+      .filter(m => m.channelId === channelId);
+  }
+
+  async createChatMessage(messageData: InsertChatMessage, userId: string): Promise<ChatMessage> {
+    const id = generateId();
+    const message: ChatMessage = {
+      id,
+      ...messageData,
+      userId,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.chatMessages.set(id, message);
+
+    const channel = this.chatChannels.get(messageData.channelId);
+    if (channel) {
+      channel.updatedAt = new Date();
+      this.chatChannels.set(channel.id, channel);
+    }
+
+    return message;
+  }
+
+  async getChannelMessages(channelId: string, limit: number = 100): Promise<ChatMessage[]> {
+    return Array.from(this.chatMessages.values())
+      .filter(m => m.channelId === channelId)
+      .sort((a, b) => a.createdAt!.getTime() - b.createdAt!.getTime())
+      .slice(-limit);
+  }
+
+  async deleteChatMessage(id: string): Promise<void> {
+    this.chatMessages.delete(id);
   }
 }
 
@@ -755,6 +863,88 @@ class DatabaseStorage implements IStorage {
           eq(taskDependencies.dependsOnTaskId, dependsOnTaskId)
         )
       );
+  }
+
+  // Chat channel operations
+  async createChatChannel(channelData: InsertChatChannel, createdBy: string): Promise<ChatChannel> {
+    const [channel] = await db
+      .insert(chatChannels)
+      .values({ ...channelData, createdBy })
+      .returning();
+    
+    await this.addChannelMember(channel.id, createdBy);
+    return channel;
+  }
+
+  async getChatChannel(id: string): Promise<ChatChannel | undefined> {
+    const [channel] = await db.select().from(chatChannels).where(eq(chatChannels.id, id));
+    return channel || undefined;
+  }
+
+  async getWorkspaceChatChannels(workspaceId: string, userId: string): Promise<ChatChannel[]> {
+    const userChannels = await db
+      .select({ channelId: chatChannelMembers.channelId })
+      .from(chatChannelMembers)
+      .where(eq(chatChannelMembers.userId, userId));
+
+    const channelIds = userChannels.map(uc => uc.channelId);
+
+    if (channelIds.length === 0) return [];
+
+    return await db
+      .select()
+      .from(chatChannels)
+      .where(and(eq(chatChannels.workspaceId, workspaceId), inArray(chatChannels.id, channelIds)))
+      .orderBy(desc(chatChannels.updatedAt));
+  }
+
+  async addChannelMember(channelId: string, userId: string): Promise<ChatChannelMember> {
+    const [member] = await db
+      .insert(chatChannelMembers)
+      .values({ channelId, userId })
+      .returning();
+    return member;
+  }
+
+  async removeChannelMember(channelId: string, userId: string): Promise<void> {
+    await db
+      .delete(chatChannelMembers)
+      .where(and(eq(chatChannelMembers.channelId, channelId), eq(chatChannelMembers.userId, userId)));
+  }
+
+  async getChannelMembers(channelId: string): Promise<ChatChannelMember[]> {
+    return await db
+      .select()
+      .from(chatChannelMembers)
+      .where(eq(chatChannelMembers.channelId, channelId));
+  }
+
+  // Chat message operations
+  async createChatMessage(messageData: InsertChatMessage, userId: string): Promise<ChatMessage> {
+    const [message] = await db
+      .insert(chatMessages)
+      .values({ ...messageData, userId })
+      .returning();
+
+    await db
+      .update(chatChannels)
+      .set({ updatedAt: new Date() })
+      .where(eq(chatChannels.id, messageData.channelId));
+
+    return message;
+  }
+
+  async getChannelMessages(channelId: string, limit: number = 100): Promise<ChatMessage[]> {
+    return await db
+      .select()
+      .from(chatMessages)
+      .where(eq(chatMessages.channelId, channelId))
+      .orderBy(asc(chatMessages.createdAt))
+      .limit(limit);
+  }
+
+  async deleteChatMessage(id: string): Promise<void> {
+    await db.delete(chatMessages).where(eq(chatMessages.id, id));
   }
 }
 
