@@ -31,68 +31,68 @@ export default function Home() {
     <div className="flex flex-col h-screen">
       <TopBar breadcrumbs={[{ label: "Home" }]} />
 
-      <div className="flex-1 overflow-y-auto p-4">
-        <div className="max-w-7xl mx-auto space-y-4">
+      <div className="flex-1 overflow-y-auto p-3">
+        <div className="max-w-7xl mx-auto space-y-3">
           <div>
-            <h1 className="text-xl font-semibold mb-1">
+            <h1 className="text-lg font-semibold mb-0.5">
               Welcome back{workspace ? ` to ${workspace.name}` : ""}!
             </h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Overview of your tasks and recent activity
             </p>
           </div>
 
           {tasksLoading ? (
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-4">
               {[...Array(4)].map((_, i) => (
-                <Card key={i} className="p-4">
-                  <Skeleton className="h-3 w-16 mb-3" />
-                  <Skeleton className="h-6 w-10" />
+                <Card key={i} className="p-3">
+                  <Skeleton className="h-2.5 w-14 mb-2" />
+                  <Skeleton className="h-5 w-8" />
                 </Card>
               ))}
             </div>
           ) : (
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-              <Card className="p-4">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">Total Tasks</span>
-                  <CheckCircle2 className="h-3.5 w-3.5 text-muted-foreground" />
+            <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-4">
+              <Card className="p-3 hover-elevate">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Total</span>
+                  <CheckCircle2 className="h-3 w-3 text-muted-foreground" />
                 </div>
-                <div className="text-2xl font-bold">{myTasks.length}</div>
+                <div className="text-xl font-bold">{myTasks.length}</div>
               </Card>
 
-              <Card className="p-4">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">To Do</span>
-                  <Circle className="h-3.5 w-3.5 text-gray-500" />
+              <Card className="p-3 hover-elevate">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">To Do</span>
+                  <Circle className="h-3 w-3 text-gray-500" />
                 </div>
-                <div className="text-2xl font-bold">{todoTasks.length}</div>
+                <div className="text-xl font-bold">{todoTasks.length}</div>
               </Card>
 
-              <Card className="p-4">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">In Progress</span>
-                  <Clock className="h-3.5 w-3.5 text-blue-500" />
+              <Card className="p-3 hover-elevate">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">In Progress</span>
+                  <Clock className="h-3 w-3 text-blue-500" />
                 </div>
-                <div className="text-2xl font-bold">{inProgressTasks.length}</div>
+                <div className="text-xl font-bold">{inProgressTasks.length}</div>
               </Card>
 
-              <Card className="p-4">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">Completed</span>
-                  <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
+              <Card className="p-3 hover-elevate">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Done</span>
+                  <CheckCircle2 className="h-3 w-3 text-green-500" />
                 </div>
-                <div className="text-2xl font-bold">{completedTasks.length}</div>
+                <div className="text-xl font-bold">{completedTasks.length}</div>
               </Card>
             </div>
           )}
 
-          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid gap-2.5 lg:grid-cols-2">
             <Card>
-              <div className="p-4 border-b border-border">
-                <h2 className="text-base font-semibold">My Tasks</h2>
+              <div className="p-3 border-b border-border">
+                <h2 className="text-sm font-semibold">My Tasks</h2>
               </div>
-              <div className="p-4">
+              <div className="p-3">
                 {tasksLoading ? (
                   <div className="space-y-3">
                     {[...Array(3)].map((_, i) => (
