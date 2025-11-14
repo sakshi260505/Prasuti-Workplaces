@@ -12,6 +12,7 @@ import Home from "@/pages/home";
 import Inbox from "@/pages/inbox";
 import ListView from "@/pages/list-view";
 import SpaceView from "@/pages/space-view";
+import Chat from "@/pages/chat";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -32,6 +33,7 @@ function Router() {
         <>
           <Route path="/" component={Home} />
           <Route path="/inbox" component={Inbox} />
+          <Route path="/chat/:id?" component={Chat} />
           <Route path="/list/:id" component={ListView} />
           <Route path="/space/:id" component={SpaceView} />
         </>

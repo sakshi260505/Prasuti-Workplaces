@@ -1,0 +1,300 @@
+import { useState, useEffect, useRef } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useParams } from "wouter";
+import { ChatSidebar } from "@/components/chat-sidebar";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Send, Hash, Lock, Users, Plus, Video, Phone, Settings as SettingsIcon, Search } from "lucide-react";
+import { apiRequest, queryClient as globalQueryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { format, isToday, isYesterday } from "date-fns";
+import type { ChatChannelWithDetails, ChatMessageWithUser, User } from "@shared/schema";
+
+export default function Chat() {
+  const style = {
+    "--sidebar-width": "16rem",
+    "--sidebar-width-icon": "3rem",
+  };
+  const params = useParams();
+  const channelId = params.id as string;
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+
+  const [messageInput, setMessageInput] = useState("");
+
+  const { data: workspace } = useQuery<{ id: string; name: string }>({
+    queryKey: ["/api/workspaces/current"],
+  });
+
+  const { data: channel, isLoading: channelLoading } = useQuery<ChatChannelWithDetails>({
+    queryKey: ["/api/chat/channels", channelId],
+    enabled: !!channelId,
+  });
+
+  const { data: messages = [], isLoading: messagesLoading } = useQuery<ChatMessageWithUser[]>({
+    queryKey: ["/api/chat/channels", channelId, "messages"],
+    enabled: !!channelId,
+  });
+
+  const sendMessageMutation = useMutation({
+    mutationFn: async (content: string) => {
+      return await apiRequest("POST", "/api/chat/messages", {
+        channelId,
+        content,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/chat/channels", channelId, "messages"] });
+      setMessageInput("");
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  useEffect(() => {
+    if (!channelId) return;
+
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: "subscribe_channel", channelId }));
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === "new_message" && data.message) {
+          queryClient.invalidateQueries({ queryKey: ["/api/chat/channels", channelId, "messages"] });
+        }
+      } catch (error) {
+        console.error("WebSocket message error:", error);
+      }
+    };
+
+    wsRef.current = ws;
+
+    return () => {
+      ws.close();
+    };
+  }, [channelId, queryClient]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const handleSendMessage = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!messageInput.trim()) return;
+    sendMessageMutation.mutate(messageInput.trim());
+  };
+
+  const getUserInitials = (user?: User) => {
+    if (!user) return "?";
+    const first = user.firstName?.[0] || "";
+    const last = user.lastName?.[0] || "";
+    return (first + last) || user.email?.[0]?.toUpperCase() || "?";
+  };
+
+  const getMessageDateLabel = (date: Date) => {
+    const messageDate = new Date(date);
+    if (isToday(messageDate)) {
+      return "Today";
+    } else if (isYesterday(messageDate)) {
+      return "Yesterday";
+    } else {
+      return format(messageDate, "EEEE, MMMM d");
+    }
+  };
+
+  const groupMessagesByDate = (messages: ChatMessageWithUser[]) => {
+    const groups: { date: string; messages: ChatMessageWithUser[] }[] = [];
+    let currentDate: string | null = null;
+
+    messages.forEach((message) => {
+      const dateLabel = getMessageDateLabel(message.createdAt!);
+      if (dateLabel !== currentDate) {
+        currentDate = dateLabel;
+        groups.push({ date: dateLabel, messages: [message] });
+      } else {
+        groups[groups.length - 1].messages.push(message);
+      }
+    });
+
+    return groups;
+  };
+
+  const messageGroups = groupMessagesByDate(messages);
+
+  const chatContent = !channelId ? (
+    <div className="flex flex-col h-screen">
+      <div className="flex-1 flex items-center justify-center text-muted-foreground">
+        <div className="text-center">
+          <Hash className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
+          <p className="text-lg">Select a channel to start chatting</p>
+        </div>
+      </div>
+    </div>
+  ) : (
+    <div className="flex flex-col h-screen">
+      <header className="flex h-14 items-center justify-between gap-4 border-b border-border bg-background px-4">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            {channel?.isPrivate ? (
+              <Lock className="h-4 w-4 text-muted-foreground" />
+            ) : (
+              <Hash className="h-4 w-4 text-muted-foreground" />
+            )}
+            <h1 className="text-base font-semibold" data-testid="text-channel-name">
+              {channelLoading ? <Skeleton className="h-4 w-32" /> : channel?.name}
+            </h1>
+          </div>
+          {channel?.description && (
+            <>
+              <Separator orientation="vertical" className="h-4" />
+              <p className="text-sm text-muted-foreground">{channel.description}</p>
+            </>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button size="icon" variant="ghost" data-testid="button-voice-call">
+            <Phone className="h-4 w-4" />
+          </Button>
+          <Button size="icon" variant="ghost" data-testid="button-video-call">
+            <Video className="h-4 w-4" />
+          </Button>
+          <Button size="icon" variant="ghost" data-testid="button-add-people">
+            <Users className="h-4 w-4" />
+          </Button>
+          <div className="relative w-64 hidden md:block">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              placeholder="Search in channel..."
+              className="pl-9"
+              data-testid="input-channel-search"
+            />
+          </div>
+          <Button size="icon" variant="ghost" data-testid="button-channel-settings">
+            <SettingsIcon className="h-4 w-4" />
+          </Button>
+        </div>
+      </header>
+
+      <ScrollArea className="flex-1 p-4">
+        <div className="max-w-4xl mx-auto space-y-6">
+          {messagesLoading ? (
+            <div className="space-y-4">
+              {[...Array(5)].map((_, i) => (
+                <div key={i} className="flex gap-3">
+                  <Skeleton className="h-10 w-10 rounded-full" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-4 w-full" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="text-center py-12">
+              <Hash className="h-16 w-16 mx-auto mb-4 text-muted-foreground/30" />
+              <h3 className="text-lg font-semibold mb-2">No messages yet</h3>
+              <p className="text-sm text-muted-foreground">
+                Be the first to send a message in {channel?.name}
+              </p>
+            </div>
+          ) : (
+            messageGroups.map((group, groupIdx) => (
+              <div key={groupIdx} className="space-y-4">
+                <div className="flex items-center gap-4 my-4">
+                  <Separator className="flex-1" />
+                  <Badge variant="secondary" className="text-xs">
+                    {group.date}
+                  </Badge>
+                  <Separator className="flex-1" />
+                </div>
+
+                {group.messages.map((message) => (
+                  <div
+                    key={message.id}
+                    className="flex gap-3 hover-elevate rounded-md p-2 -mx-2"
+                    data-testid={`message-${message.id}`}
+                  >
+                    <Avatar className="h-10 w-10">
+                      <AvatarImage src={message.user?.profileImageUrl || undefined} />
+                      <AvatarFallback>{getUserInitials(message.user)}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-baseline gap-2 mb-1">
+                        <span className="font-semibold text-sm" data-testid="text-message-author">
+                          {message.user?.firstName && message.user?.lastName
+                            ? `${message.user.firstName} ${message.user.lastName}`
+                            : message.user?.email}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {format(new Date(message.createdAt!), "h:mm a")}
+                        </span>
+                      </div>
+                      <p className="text-sm whitespace-pre-wrap" data-testid="text-message-content">
+                        {message.content}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ))
+          )}
+          <div ref={messagesEndRef} />
+        </div>
+      </ScrollArea>
+
+      <div className="border-t border-border p-4">
+        <form onSubmit={handleSendMessage} className="max-w-4xl mx-auto">
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <Input
+                value={messageInput}
+                onChange={(e) => setMessageInput(e.target.value)}
+                placeholder={`Message ${channel?.name || "channel"}...`}
+                className="resize-none"
+                data-testid="input-message"
+                disabled={sendMessageMutation.isPending}
+              />
+            </div>
+            <Button
+              type="submit"
+              size="icon"
+              disabled={!messageInput.trim() || sendMessageMutation.isPending}
+              data-testid="button-send-message"
+            >
+              <Send className="h-4 w-4" />
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+
+  return (
+    <SidebarProvider style={style as React.CSSProperties}>
+      <div className="flex h-screen w-full">
+        <ChatSidebar />
+        {chatContent}
+      </div>
+    </SidebarProvider>
+  );
+}

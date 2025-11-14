@@ -29,6 +29,7 @@ import {
   ListTodo,
   Settings,
   LogOut,
+  MessageSquare,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
@@ -131,6 +132,16 @@ export function AppSidebar() {
                   <a className="flex items-center gap-2" data-testid="link-inbox">
                     <Inbox className="h-4 w-4" />
                     <span>Inbox</span>
+                  </a>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild data-active={location.startsWith("/chat")}>
+                <Link href="/chat">
+                  <a className="flex items-center gap-2" data-testid="link-chat">
+                    <MessageSquare className="h-4 w-4" />
+                    <span>Chat</span>
                   </a>
                 </Link>
               </SidebarMenuButton>

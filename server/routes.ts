@@ -14,6 +14,8 @@ import {
   insertCustomFieldSchema,
   insertCustomFieldValueSchema,
   insertCommentSchema,
+  insertChatChannelSchema,
+  insertChatMessageSchema,
 } from "@shared/schema";
 
 interface AuthRequest extends Request {
@@ -485,6 +487,184 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Chat channel routes
+  app.post("/api/chat/channels", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const data = insertChatChannelSchema.parse(req.body);
+
+      // Verify user is a member of the workspace
+      const workspaceMembers = await storage.getWorkspaceMembers(data.workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
+      const channel = await storage.createChatChannel(data, userId);
+      res.json(channel);
+    } catch (error: any) {
+      console.error("Error creating chat channel:", error);
+      res.status(400).json({ message: error.message || "Failed to create channel" });
+    }
+  });
+
+  app.get("/api/workspaces/:id/chat/channels", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      // Verify user is a member of the workspace
+      const workspaceMembers = await storage.getWorkspaceMembers(req.params.id);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
+      const channels = await storage.getWorkspaceChatChannels(req.params.id, userId);
+      res.json(channels);
+    } catch (error) {
+      console.error("Error fetching chat channels:", error);
+      res.status(500).json({ message: "Failed to fetch channels" });
+    }
+  });
+
+  app.get("/api/chat/channels/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const channel = await storage.getChatChannel(req.params.id);
+      if (!channel) {
+        return res.status(404).json({ message: "Channel not found" });
+      }
+
+      // Verify user is a member of the channel
+      const members = await storage.getChannelMembers(req.params.id);
+      const isMember = members.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      res.json(channel);
+    } catch (error) {
+      console.error("Error fetching chat channel:", error);
+      res.status(500).json({ message: "Failed to fetch channel" });
+    }
+  });
+
+  app.post("/api/chat/channels/:id/members", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const currentUserId = req.user?.claims?.sub;
+      if (!currentUserId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const { userId } = req.body;
+      if (!userId) {
+        return res.status(400).json({ message: "User ID is required" });
+      }
+
+      // Verify channel exists
+      const channel = await storage.getChatChannel(req.params.id);
+      if (!channel) {
+        return res.status(404).json({ message: "Channel not found" });
+      }
+
+      // Only channel creator can add members (prevents unauthorized additions)
+      if (channel.createdBy !== currentUserId) {
+        return res.status(403).json({ message: "Only channel creator can add members" });
+      }
+
+      // Verify both current user and target user are in the same workspace
+      const workspaceMembers = await storage.getWorkspaceMembers(channel.workspaceId);
+      const isCurrentUserInWorkspace = workspaceMembers.some(m => m.userId === currentUserId);
+      const isTargetUserInWorkspace = workspaceMembers.some(m => m.userId === userId);
+      
+      if (!isCurrentUserInWorkspace || !isTargetUserInWorkspace) {
+        return res.status(403).json({ message: "Users must be workspace members" });
+      }
+
+      const member = await storage.addChannelMember(req.params.id, userId);
+      res.json(member);
+    } catch (error: any) {
+      console.error("Error adding channel member:", error);
+      res.status(400).json({ message: error.message || "Failed to add member" });
+    }
+  });
+
+  // Chat message routes
+  app.post("/api/chat/messages", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const data = insertChatMessageSchema.parse(req.body);
+      
+      // Verify user is a member of the channel
+      const members = await storage.getChannelMembers(data.channelId);
+      const isMember = members.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a channel member" });
+      }
+
+      const message = await storage.createChatMessage(data, userId);
+
+      const user = await storage.getUser(userId);
+      const messageWithUser = { ...message, user };
+
+      broadcastToChannel(data.channelId, {
+        type: 'new_message',
+        message: messageWithUser,
+      });
+
+      res.json(messageWithUser);
+    } catch (error: any) {
+      console.error("Error creating chat message:", error);
+      res.status(400).json({ message: error.message || "Failed to create message" });
+    }
+  });
+
+  app.get("/api/chat/channels/:id/messages", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      // Verify user is a member of the channel
+      const members = await storage.getChannelMembers(req.params.id);
+      const isMember = members.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a channel member" });
+      }
+
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 100;
+      const messages = await storage.getChannelMessages(req.params.id, limit);
+
+      const messagesWithUsers = await Promise.all(
+        messages.map(async (message) => {
+          const user = await storage.getUser(message.userId);
+          return { ...message, user };
+        })
+      );
+
+      res.json(messagesWithUsers);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   // WebSocket server for real-time updates
@@ -492,6 +672,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   interface ExtWebSocket extends WebSocket {
     listId?: string;
+    channelId?: string;
   }
 
   wss.on('connection', (ws: ExtWebSocket) => {
@@ -501,6 +682,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         if (data.type === 'subscribe' && data.listId) {
           ws.listId = data.listId;
+        }
+
+        if (data.type === 'subscribe_channel' && data.channelId) {
+          ws.channelId = data.channelId;
         }
       } catch (error) {
         console.error('WebSocket message error:', error);
@@ -516,6 +701,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     wss.clients.forEach((client) => {
       const extClient = client as ExtWebSocket;
       if (extClient.listId === listId && extClient.readyState === WebSocket.OPEN) {
+        extClient.send(JSON.stringify(message));
+      }
+    });
+  }
+
+  function broadcastToChannel(channelId: string, message: any) {
+    wss.clients.forEach((client) => {
+      const extClient = client as ExtWebSocket;
+      if (extClient.channelId === channelId && extClient.readyState === WebSocket.OPEN) {
         extClient.send(JSON.stringify(message));
       }
     });
