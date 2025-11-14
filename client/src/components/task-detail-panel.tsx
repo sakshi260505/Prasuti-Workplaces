@@ -28,7 +28,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
   const [commentText, setCommentText] = useState("");
 
   const { data: task, isLoading } = useQuery<TaskWithDetails>({
-    queryKey: taskId ? ["/api/tasks", taskId] : null,
+    queryKey: ["/api/tasks", taskId || "no-task"],
     enabled: !!taskId && open,
   });
 
@@ -215,7 +215,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                               {comment.user?.firstName || comment.user?.email}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              {format(new Date(comment.createdAt), "PPp")}
+                              {comment.createdAt ? format(new Date(comment.createdAt), "PPp") : ""}
                             </span>
                           </div>
                           <p className="text-sm text-foreground">{comment.content}</p>

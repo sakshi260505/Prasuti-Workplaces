@@ -14,12 +14,12 @@ export default function Home() {
   });
 
   const { data: myTasks = [], isLoading: tasksLoading } = useQuery<TaskWithDetails[]>({
-    queryKey: workspace ? ["/api/workspaces", workspace.id, "my-tasks"] : null,
+    queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "my-tasks"],
     enabled: !!workspace,
   });
 
   const { data: recentActivity = [], isLoading: activityLoading } = useQuery<any[]>({
-    queryKey: workspace ? ["/api/workspaces", workspace.id, "recent-activity"] : null,
+    queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "recent-activity"],
     enabled: !!workspace,
   });
 

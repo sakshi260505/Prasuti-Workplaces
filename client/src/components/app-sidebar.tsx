@@ -33,7 +33,7 @@ import {
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import type { Space, Folder as FolderType, List } from "@shared/schema";
+import type { Space, Folder as FolderType, List, User } from "@shared/schema";
 
 interface SpaceWithDetails extends Space {
   folders?: (FolderType & { lists?: List[] })[];
@@ -51,7 +51,7 @@ export function AppSidebar() {
   });
 
   const { data: spaces = [] } = useQuery<SpaceWithDetails[]>({
-    queryKey: workspace ? ["/api/workspaces", workspace.id, "spaces"] : null,
+    queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "spaces"],
     enabled: !!workspace,
   });
 
@@ -79,11 +79,11 @@ export function AppSidebar() {
     });
   };
 
-  const getUserInitials = (user: any) => {
-    if (!user) return "U";
-    const first = user.firstName?.[0] || "";
-    const last = user.lastName?.[0] || "";
-    return (first + last) || user.email?.[0]?.toUpperCase() || "U";
+  const getUserInitials = (userParam: User | null | undefined) => {
+    if (!userParam) return "U";
+    const first = userParam.firstName?.[0] || "";
+    const last = userParam.lastName?.[0] || "";
+    return (first + last) || userParam.email?.[0]?.toUpperCase() || "U";
   };
 
   return (
