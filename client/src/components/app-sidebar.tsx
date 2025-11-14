@@ -33,6 +33,9 @@ import {
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { CreateSpaceDialog } from "@/components/create-space-dialog";
+import { CreateFolderDialog } from "@/components/create-folder-dialog";
+import { CreateListDialog } from "@/components/create-list-dialog";
 import type { Space, Folder as FolderType, List, User } from "@shared/schema";
 
 interface SpaceWithDetails extends Space {
@@ -45,6 +48,12 @@ export function AppSidebar() {
   const [location] = useLocation();
   const [expandedSpaces, setExpandedSpaces] = useState<Set<string>>(new Set());
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
+  const [createSpaceOpen, setCreateSpaceOpen] = useState(false);
+  const [createFolderOpen, setCreateFolderOpen] = useState(false);
+  const [createFolderSpaceId, setCreateFolderSpaceId] = useState<string>("");
+  const [createListOpen, setCreateListOpen] = useState(false);
+  const [createListSpaceId, setCreateListSpaceId] = useState<string | undefined>();
+  const [createListFolderId, setCreateListFolderId] = useState<string | undefined>();
 
   const { data: workspace } = useQuery<{ id: string; name: string }>({
     queryKey: ["/api/workspaces/current"],
@@ -160,7 +169,13 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupLabel className="flex items-center justify-between">
             <span>Spaces</span>
-            <Button size="icon" variant="ghost" className="h-5 w-5" data-testid="button-add-space">
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-5 w-5"
+              onClick={() => setCreateSpaceOpen(true)}
+              data-testid="button-add-space"
+            >
               <Plus className="h-3 w-3" />
             </Button>
           </SidebarGroupLabel>
@@ -199,6 +214,31 @@ export function AppSidebar() {
                           </a>
                         </Link>
                       </SidebarMenuButton>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-6 w-6 shrink-0"
+                        onClick={() => {
+                          setCreateFolderSpaceId(space.id);
+                          setCreateFolderOpen(true);
+                        }}
+                        data-testid={`button-add-folder-${space.id}`}
+                      >
+                        <Folder className="h-3 w-3" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-6 w-6 shrink-0"
+                        onClick={() => {
+                          setCreateListSpaceId(space.id);
+                          setCreateListFolderId(undefined);
+                          setCreateListOpen(true);
+                        }}
+                        data-testid={`button-add-list-${space.id}`}
+                      >
+                        <Plus className="h-3 w-3" />
+                      </Button>
                     </div>
                     <CollapsibleContent>
                       <SidebarMenuSub>
@@ -230,6 +270,19 @@ export function AppSidebar() {
                                     <span className="truncate">{folder.name}</span>
                                   </span>
                                 </SidebarMenuSubButton>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-6 w-6 shrink-0"
+                                  onClick={() => {
+                                    setCreateListSpaceId(undefined);
+                                    setCreateListFolderId(folder.id);
+                                    setCreateListOpen(true);
+                                  }}
+                                  data-testid={`button-add-list-folder-${folder.id}`}
+                                >
+                                  <Plus className="h-3 w-3" />
+                                </Button>
                               </div>
                               <CollapsibleContent>
                                 <SidebarMenuSub>
@@ -298,6 +351,29 @@ export function AppSidebar() {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
+
+      {workspace && (
+        <>
+          <CreateSpaceDialog
+            open={createSpaceOpen}
+            onOpenChange={setCreateSpaceOpen}
+            workspaceId={workspace.id}
+          />
+          <CreateFolderDialog
+            open={createFolderOpen}
+            onOpenChange={setCreateFolderOpen}
+            spaceId={createFolderSpaceId}
+            workspaceId={workspace.id}
+          />
+          <CreateListDialog
+            open={createListOpen}
+            onOpenChange={setCreateListOpen}
+            spaceId={createListSpaceId}
+            folderId={createListFolderId}
+            workspaceId={workspace.id}
+          />
+        </>
+      )}
     </Sidebar>
   );
 }

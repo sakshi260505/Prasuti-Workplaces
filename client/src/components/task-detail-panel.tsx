@@ -26,10 +26,36 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [commentText, setCommentText] = useState("");
+  const [editingName, setEditingName] = useState(false);
+  const [editingDescription, setEditingDescription] = useState(false);
+  const [tempName, setTempName] = useState("");
+  const [tempDescription, setTempDescription] = useState("");
+  const [cancelingNameEdit, setCancelingNameEdit] = useState(false);
+  const [cancelingDescriptionEdit, setCancelingDescriptionEdit] = useState(false);
 
   const { data: task, isLoading } = useQuery<TaskWithDetails>({
     queryKey: ["/api/tasks", taskId || "no-task"],
     enabled: !!taskId && open,
+  });
+
+  const updateTaskMutation = useMutation({
+    mutationFn: async (data: { name?: string; description?: string }) => {
+      return await apiRequest("PATCH", `/api/tasks/${taskId}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks", taskId] });
+      toast({
+        title: "Success",
+        description: "Task updated successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
   });
 
   const addCommentMutation = useMutation({
@@ -55,6 +81,56 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
     addCommentMutation.mutate(commentText.trim());
   };
 
+  const handleSaveName = () => {
+    if (cancelingNameEdit) {
+      setCancelingNameEdit(false);
+      return;
+    }
+    if (!tempName.trim() || tempName === task?.name) {
+      setEditingName(false);
+      return;
+    }
+    updateTaskMutation.mutate({ name: tempName.trim() });
+    setEditingName(false);
+  };
+
+  const handleSaveDescription = () => {
+    if (cancelingDescriptionEdit) {
+      setCancelingDescriptionEdit(false);
+      return;
+    }
+    if (tempDescription === task?.description) {
+      setEditingDescription(false);
+      return;
+    }
+    updateTaskMutation.mutate({ description: tempDescription.trim() || undefined });
+    setEditingDescription(false);
+  };
+
+  const handleCancelName = () => {
+    setCancelingNameEdit(true);
+    setTempName(task?.name || "");
+    setEditingName(false);
+  };
+
+  const handleCancelDescription = () => {
+    setCancelingDescriptionEdit(true);
+    setTempDescription(task?.description || "");
+    setEditingDescription(false);
+  };
+
+  const handleStartEditName = () => {
+    setTempName(task?.name || "");
+    setCancelingNameEdit(false);
+    setEditingName(true);
+  };
+
+  const handleStartEditDescription = () => {
+    setTempDescription(task?.description || "");
+    setCancelingDescriptionEdit(false);
+    setEditingDescription(true);
+  };
+
   const getUserInitials = (user: UserType | null | undefined) => {
     if (!user) return "";
     const first = user.firstName?.[0] || "";
@@ -78,9 +154,34 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
           <>
             <SheetHeader className="px-6 py-4 border-b space-y-3">
               <div className="flex items-start justify-between gap-2">
-                <SheetTitle className="text-base font-semibold flex-1">
-                  {task.name}
-                </SheetTitle>
+                {editingName ? (
+                  <Input
+                    value={tempName}
+                    onChange={(e) => setTempName(e.target.value)}
+                    onBlur={handleSaveName}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleSaveName();
+                      }
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        handleCancelName();
+                      }
+                    }}
+                    className="flex-1"
+                    autoFocus
+                    data-testid="input-edit-task-name"
+                  />
+                ) : (
+                  <SheetTitle
+                    className="text-base font-semibold flex-1 cursor-pointer hover-elevate rounded px-2 py-1"
+                    onClick={handleStartEditName}
+                    data-testid="text-task-name"
+                  >
+                    {task.name}
+                  </SheetTitle>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={task.status} />
@@ -168,9 +269,35 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
 
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Description</label>
-                  <div className="text-sm text-muted-foreground">
-                    {task.description || "No description provided"}
-                  </div>
+                  {editingDescription ? (
+                    <Textarea
+                      value={tempDescription}
+                      onChange={(e) => setTempDescription(e.target.value)}
+                      onBlur={handleSaveDescription}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                          e.preventDefault();
+                          handleCancelDescription();
+                        }
+                        if (e.key === "Enter" && e.ctrlKey) {
+                          e.preventDefault();
+                          handleSaveDescription();
+                        }
+                      }}
+                      className="min-h-[100px]"
+                      placeholder="Add a description..."
+                      autoFocus
+                      data-testid="textarea-edit-description"
+                    />
+                  ) : (
+                    <div
+                      className="text-sm text-muted-foreground cursor-pointer hover-elevate rounded p-2 min-h-[100px]"
+                      onClick={handleStartEditDescription}
+                      data-testid="text-description"
+                    >
+                      {task.description || "No description provided"}
+                    </div>
+                  )}
                 </div>
 
                 {task.subtasks && task.subtasks.length > 0 && (
