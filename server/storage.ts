@@ -35,7 +35,7 @@ import {
   type InsertComment,
   type WorkspaceMember,
 } from "@shared/schema";
-import { db } from "./db";
+import { db, hasDatabaseUrl } from "./db";
 import { eq, and, desc, asc, inArray } from "drizzle-orm";
 
 function generateId(): string {
@@ -758,4 +758,4 @@ class DatabaseStorage implements IStorage {
   }
 }
 
-export const storage = new DatabaseStorage();
+export const storage: IStorage = hasDatabaseUrl ? new DatabaseStorage() : new MemStorage();
