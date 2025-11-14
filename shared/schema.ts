@@ -160,6 +160,25 @@ export const taskDependencies = pgTable("task_dependencies", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Brain conversations
+export const brainConversations = pgTable("brain_conversations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  workspaceId: varchar("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Brain messages
+export const brainMessages = pgTable("brain_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  conversationId: varchar("conversation_id").notNull().references(() => brainConversations.id, { onDelete: "cascade" }),
+  role: varchar("role", { length: 20 }).notNull(), // user or assistant
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   ownedWorkspaces: many(workspaces),
@@ -310,6 +329,25 @@ export const taskDependenciesRelations = relations(taskDependencies, ({ one }) =
   }),
 }));
 
+export const brainConversationsRelations = relations(brainConversations, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [brainConversations.workspaceId],
+    references: [workspaces.id],
+  }),
+  user: one(users, {
+    fields: [brainConversations.userId],
+    references: [users.id],
+  }),
+  messages: many(brainMessages),
+}));
+
+export const brainMessagesRelations = relations(brainMessages, ({ one }) => ({
+  conversation: one(brainConversations, {
+    fields: [brainMessages.conversationId],
+    references: [brainConversations.id],
+  }),
+}));
+
 // Insert schemas
 export const upsertUserSchema = createInsertSchema(users).pick({
   id: true,
@@ -380,6 +418,17 @@ export const insertCommentSchema = createInsertSchema(comments).pick({
   taskId: true,
 });
 
+export const insertBrainConversationSchema = createInsertSchema(brainConversations).pick({
+  title: true,
+  workspaceId: true,
+});
+
+export const insertBrainMessageSchema = createInsertSchema(brainMessages).pick({
+  conversationId: true,
+  role: true,
+  content: true,
+});
+
 // Type exports
 export type UpsertUser = z.infer<typeof upsertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -415,6 +464,12 @@ export type Comment = typeof comments.$inferSelect;
 export type TaskDependency = typeof taskDependencies.$inferSelect;
 export type WorkspaceMember = typeof workspaceMembers.$inferSelect;
 
+export type InsertBrainConversation = z.infer<typeof insertBrainConversationSchema>;
+export type BrainConversation = typeof brainConversations.$inferSelect;
+
+export type InsertBrainMessage = z.infer<typeof insertBrainMessageSchema>;
+export type BrainMessage = typeof brainMessages.$inferSelect;
+
 // Extended types with relations for frontend use
 export type TaskWithDetails = Task & {
   assignee?: User | null;
@@ -432,4 +487,8 @@ export type ListWithTasks = List & {
 export type SpaceWithLists = Space & {
   lists: List[];
   folders: (Folder & { lists: List[] })[];
+};
+
+export type BrainConversationWithMessages = BrainConversation & {
+  messages: BrainMessage[];
 };
