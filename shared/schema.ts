@@ -162,6 +162,29 @@ export const taskDependencies = pgTable("task_dependencies", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Goals
+export const goals = pgTable("goals", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description"),
+  workspaceId: varchar("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  ownerId: varchar("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  targetValue: integer("target_value").notNull(),
+  currentValue: integer("current_value").default(0),
+  unit: varchar("unit", { length: 50 }), // e.g., "tasks", "points", "revenue"
+  dueDate: timestamp("due_date"),
+  status: varchar("status", { length: 20 }).default("active"), // active, completed, archived
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Goal-Task relationship
+export const goalTasks = pgTable("goal_tasks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  goalId: varchar("goal_id").notNull().references(() => goals.id, { onDelete: "cascade" }),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+});
+
 // Brain conversations
 export const brainConversations = pgTable("brain_conversations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -416,6 +439,29 @@ export const chatMessagesRelations = relations(chatMessages, ({ one }) => ({
   }),
 }));
 
+export const goalsRelations = relations(goals, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [goals.workspaceId],
+    references: [workspaces.id],
+  }),
+  owner: one(users, {
+    fields: [goals.ownerId],
+    references: [users.id],
+  }),
+  goalTasks: many(goalTasks),
+}));
+
+export const goalTasksRelations = relations(goalTasks, ({ one }) => ({
+  goal: one(goals, {
+    fields: [goalTasks.goalId],
+    references: [goals.id],
+  }),
+  task: one(tasks, {
+    fields: [goalTasks.taskId],
+    references: [tasks.id],
+  }),
+}));
+
 // Insert schemas
 export const upsertUserSchema = createInsertSchema(users).pick({
   id: true,
@@ -591,4 +637,23 @@ export type ChatChannelWithDetails = ChatChannel & {
 
 export type ChatMessageWithUser = ChatMessage & {
   user: User;
+};
+
+export const insertGoalSchema = createInsertSchema(goals).pick({
+  name: true,
+  description: true,
+  workspaceId: true,
+  targetValue: true,
+  currentValue: true,
+  unit: true,
+  dueDate: true,
+  status: true,
+});
+
+export type InsertGoal = z.infer<typeof insertGoalSchema>;
+export type Goal = typeof goals.$inferSelect;
+
+export type GoalWithDetails = Goal & {
+  owner: User;
+  tasks?: Task[];
 };

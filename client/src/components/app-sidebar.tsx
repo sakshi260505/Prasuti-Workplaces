@@ -157,6 +157,16 @@ export function AppSidebar() {
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild data-active={location === "/settings"}>
+                <Link href="/settings">
+                  <a className="flex items-center gap-2" data-testid="link-settings">
+                    <Settings className="h-4 w-4" />
+                    <span>Settings</span>
+                  </a>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
 

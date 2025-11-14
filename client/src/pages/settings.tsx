@@ -1,0 +1,348 @@
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { TopBar } from "@/components/top-bar";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { User, Bell, Palette, Globe } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { ThemeToggle } from "@/components/theme-toggle";
+
+export default function Settings() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: workspace } = useQuery<{ id: string; name: string }>({
+    queryKey: ["/api/workspaces/current"],
+  });
+
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [emailNotifications, setEmailNotifications] = useState(true);
+  const [taskReminders, setTaskReminders] = useState(true);
+  const [weeklyDigest, setWeeklyDigest] = useState(false);
+
+  useEffect(() => {
+    if (workspace?.name) {
+      setWorkspaceName(workspace.name);
+    }
+  }, [workspace]);
+
+  useEffect(() => {
+    if (user) {
+      setFirstName(user.firstName || "");
+      setLastName(user.lastName || "");
+    }
+  }, [user]);
+
+  const updateWorkspaceMutation = useMutation({
+    mutationFn: async (name: string) => {
+      if (!workspace?.id) throw new Error("No workspace found");
+      return await apiRequest("PATCH", `/api/workspaces/${workspace.id}`, {
+        name,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/workspaces/current"] });
+      toast({
+        title: "Success",
+        description: "Workspace settings updated",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateProfileMutation = useMutation({
+    mutationFn: async (data: { firstName: string; lastName: string }) => {
+      return await apiRequest("PATCH", "/api/profile", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      toast({
+        title: "Success",
+        description: "Profile updated successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleUpdateWorkspace = () => {
+    if (workspaceName.trim() && workspaceName !== workspace?.name) {
+      updateWorkspaceMutation.mutate(workspaceName);
+    }
+  };
+
+  const handleUpdateProfile = () => {
+    if (firstName.trim() || lastName.trim()) {
+      updateProfileMutation.mutate({ firstName, lastName });
+    }
+  };
+
+  const handleNotificationChange = (setting: string, value: boolean) => {
+    // For now, just update local state. In a real app, this would persist to backend
+    switch (setting) {
+      case 'email':
+        setEmailNotifications(value);
+        break;
+      case 'reminders':
+        setTaskReminders(value);
+        break;
+      case 'digest':
+        setWeeklyDigest(value);
+        break;
+    }
+    toast({
+      title: "Preference saved",
+      description: `${setting} notifications ${value ? 'enabled' : 'disabled'}`,
+    });
+  };
+
+  return (
+    <div className="flex flex-col h-screen">
+      <TopBar breadcrumbs={[{ label: "Settings" }]} />
+
+      <div className="flex-1 overflow-y-auto p-3">
+        <div className="max-w-4xl mx-auto space-y-3">
+          <div>
+            <h1 className="text-lg font-semibold">Settings</h1>
+            <p className="text-xs text-muted-foreground">
+              Manage your account and workspace preferences
+            </p>
+          </div>
+
+          <Tabs defaultValue="profile" className="w-full">
+            <TabsList className="grid w-full grid-cols-4">
+              <TabsTrigger value="profile" className="text-xs" data-testid="tab-profile">
+                <User className="h-3 w-3 mr-1.5" />
+                Profile
+              </TabsTrigger>
+              <TabsTrigger value="workspace" className="text-xs" data-testid="tab-workspace">
+                <Globe className="h-3 w-3 mr-1.5" />
+                Workspace
+              </TabsTrigger>
+              <TabsTrigger value="notifications" className="text-xs" data-testid="tab-notifications">
+                <Bell className="h-3 w-3 mr-1.5" />
+                Notifications
+              </TabsTrigger>
+              <TabsTrigger value="appearance" className="text-xs" data-testid="tab-appearance">
+                <Palette className="h-3 w-3 mr-1.5" />
+                Appearance
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="profile" className="space-y-3 mt-3">
+              <Card className="p-4">
+                <h3 className="text-sm font-semibold mb-3">Profile Information</h3>
+                <div className="space-y-4">
+                  <div className="flex items-center gap-4">
+                    <Avatar className="h-16 w-16">
+                      <AvatarImage src={user?.profileImageUrl} />
+                      <AvatarFallback>
+                        {user?.firstName?.[0]}{user?.lastName?.[0]}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium">
+                        {user?.firstName} {user?.lastName}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{user?.email}</p>
+                    </div>
+                  </div>
+
+                  <Separator />
+
+                  <div className="grid gap-3">
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="firstName" className="text-xs">First Name</Label>
+                      <Input
+                        id="firstName"
+                        defaultValue={user?.firstName || ""}
+                        className="h-8 text-sm"
+                        data-testid="input-first-name"
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="lastName" className="text-xs">Last Name</Label>
+                      <Input
+                        id="lastName"
+                        defaultValue={user?.lastName || ""}
+                        className="h-8 text-sm"
+                        data-testid="input-last-name"
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="email" className="text-xs">Email</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        defaultValue={user?.email || ""}
+                        className="h-8 text-sm"
+                        disabled
+                        data-testid="input-email"
+                      />
+                    </div>
+                  </div>
+
+                  <Button size="sm" data-testid="button-save-profile">
+                    Save Changes
+                  </Button>
+                </div>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="workspace" className="space-y-3 mt-3">
+              <Card className="p-4">
+                <h3 className="text-sm font-semibold mb-3">Workspace Settings</h3>
+                <div className="space-y-4">
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="workspaceName" className="text-xs">Workspace Name</Label>
+                    <Input
+                      id="workspaceName"
+                      defaultValue={workspace?.name || ""}
+                      onChange={(e) => setWorkspaceName(e.target.value)}
+                      placeholder={workspace?.name}
+                      className="h-8 text-sm"
+                      data-testid="input-workspace-name"
+                    />
+                  </div>
+
+                  <Button
+                    size="sm"
+                    onClick={handleUpdateWorkspace}
+                    disabled={updateWorkspaceMutation.isPending}
+                    data-testid="button-save-workspace"
+                  >
+                    {updateWorkspaceMutation.isPending ? "Saving..." : "Save Changes"}
+                  </Button>
+
+                  <Separator />
+
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-medium">Workspace Members</h4>
+                    <p className="text-xs text-muted-foreground">
+                      Invite team members to collaborate on tasks and projects
+                    </p>
+                    <Button variant="outline" size="sm" data-testid="button-invite-members">
+                      Invite Members
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="notifications" className="space-y-3 mt-3">
+              <Card className="p-4">
+                <h3 className="text-sm font-semibold mb-3">Notification Preferences</h3>
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label className="text-xs font-medium">Email Notifications</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Receive emails about task updates and mentions
+                      </p>
+                    </div>
+                    <Switch
+                      checked={emailNotifications}
+                      onCheckedChange={setEmailNotifications}
+                      data-testid="switch-email-notifications"
+                    />
+                  </div>
+
+                  <Separator />
+
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label className="text-xs font-medium">Task Reminders</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Get reminded about upcoming due dates
+                      </p>
+                    </div>
+                    <Switch
+                      checked={taskReminders}
+                      onCheckedChange={setTaskReminders}
+                      data-testid="switch-task-reminders"
+                    />
+                  </div>
+
+                  <Separator />
+
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label className="text-xs font-medium">Weekly Digest</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Receive a weekly summary of your activity
+                      </p>
+                    </div>
+                    <Switch
+                      checked={weeklyDigest}
+                      onCheckedChange={setWeeklyDigest}
+                      data-testid="switch-weekly-digest"
+                    />
+                  </div>
+                </div>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="appearance" className="space-y-3 mt-3">
+              <Card className="p-4">
+                <h3 className="text-sm font-semibold mb-3">Appearance</h3>
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label className="text-xs font-medium">Theme</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Choose between light and dark mode
+                      </p>
+                    </div>
+                    <ThemeToggle />
+                  </div>
+
+                  <Separator />
+
+                  <div className="space-y-2">
+                    <Label className="text-xs font-medium">Density</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Adjust spacing and element sizes
+                    </p>
+                    <div className="grid grid-cols-3 gap-2 mt-2">
+                      <Button variant="outline" size="sm" data-testid="button-density-compact">
+                        Compact
+                      </Button>
+                      <Button variant="secondary" size="sm" data-testid="button-density-normal">
+                        Normal
+                      </Button>
+                      <Button variant="outline" size="sm" data-testid="button-density-comfortable">
+                        Comfortable
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </div>
+      </div>
+    </div>
+  );
+}
