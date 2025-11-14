@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import Home from "@/pages/home";
+import Inbox from "@/pages/inbox";
 import ListView from "@/pages/list-view";
 import SpaceView from "@/pages/space-view";
 
@@ -30,6 +31,7 @@ function Router() {
       ) : (
         <>
           <Route path="/" component={Home} />
+          <Route path="/inbox" component={Inbox} />
           <Route path="/list/:id" component={ListView} />
           <Route path="/space/:id" component={SpaceView} />
         </>
