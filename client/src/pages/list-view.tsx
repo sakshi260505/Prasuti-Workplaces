@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { TopBar } from "@/components/top-bar";
@@ -11,7 +11,9 @@ import { CreateTaskDialog } from "@/components/create-task-dialog";
 import { TaskDetailPanel } from "@/components/task-detail-panel";
 import { EmptyState } from "@/components/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { List, LayoutGrid, Calendar, Filter } from "lucide-react";
+import { List, LayoutGrid, Calendar, Filter, X } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { ListWithTasks, TaskWithDetails } from "@shared/schema";
@@ -26,6 +28,9 @@ export default function ListView() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [detailPanelOpen, setDetailPanelOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [priorityFilter, setPriorityFilter] = useState<string>("all");
 
   const { data: list, isLoading: listLoading } = useQuery<ListWithTasks>({
     queryKey: ["/api/lists", listId],
@@ -75,32 +80,115 @@ export default function ListView() {
       ]
     : [];
 
-  const mainTasks = tasks.filter((task) => !task.parentTaskId);
+  const filteredTasks = useMemo(() => {
+    let filtered = tasks.filter((task) => !task.parentTaskId);
+
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter((task) => {
+        const matchesTask = 
+          task.name.toLowerCase().includes(query) ||
+          task.description?.toLowerCase().includes(query);
+        
+        const matchesSubtask = task.subtasks?.some((subtask) =>
+          subtask.name.toLowerCase().includes(query) ||
+          subtask.description?.toLowerCase().includes(query)
+        );
+
+        return matchesTask || matchesSubtask;
+      });
+    }
+
+    if (statusFilter !== "all") {
+      filtered = filtered.filter((task) => task.status === statusFilter);
+    }
+
+    if (priorityFilter !== "all") {
+      filtered = filtered.filter((task) => task.priority === priorityFilter);
+    }
+
+    return filtered;
+  }, [tasks, searchQuery, statusFilter, priorityFilter]);
+
+  const activeFiltersCount = 
+    (statusFilter !== "all" ? 1 : 0) + 
+    (priorityFilter !== "all" ? 1 : 0);
 
   return (
     <div className="flex flex-col h-screen">
-      <TopBar breadcrumbs={breadcrumbs} onCreateTask={handleCreateTask} />
+      <TopBar 
+        breadcrumbs={breadcrumbs} 
+        onCreateTask={handleCreateTask}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+      />
 
       <div className="flex-1 overflow-hidden flex flex-col">
-        <div className="border-b border-border px-4 py-3">
-          <div className="flex items-center justify-between">
-            <h1 className="text-xl font-semibold">{list?.name || "List"}</h1>
-            <Tabs value={view} onValueChange={(v: any) => setView(v)}>
-              <TabsList>
-                <TabsTrigger value="list" className="gap-2" data-testid="tab-view-list">
-                  <List className="h-4 w-4" />
-                  <span className="hidden sm:inline">List</span>
-                </TabsTrigger>
-                <TabsTrigger value="board" className="gap-2" data-testid="tab-view-board">
-                  <LayoutGrid className="h-4 w-4" />
-                  <span className="hidden sm:inline">Board</span>
-                </TabsTrigger>
-                <TabsTrigger value="calendar" className="gap-2" data-testid="tab-view-calendar">
-                  <Calendar className="h-4 w-4" />
-                  <span className="hidden sm:inline">Calendar</span>
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+        <div className="border-b border-border px-4 py-2.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <h1 className="text-lg font-semibold">{list?.name || "List"}</h1>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="h-8 w-[130px]" data-testid="select-status-filter">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="todo">To Do</SelectItem>
+                    <SelectItem value="in_progress">In Progress</SelectItem>
+                    <SelectItem value="review">Review</SelectItem>
+                    <SelectItem value="done">Done</SelectItem>
+                  </SelectContent>
+                </Select>
+                
+                <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+                  <SelectTrigger className="h-8 w-[130px]" data-testid="select-priority-filter">
+                    <SelectValue placeholder="Priority" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Priority</SelectItem>
+                    <SelectItem value="low">Low</SelectItem>
+                    <SelectItem value="normal">Normal</SelectItem>
+                    <SelectItem value="high">High</SelectItem>
+                    <SelectItem value="urgent">Urgent</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                {activeFiltersCount > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 gap-1"
+                    onClick={() => {
+                      setStatusFilter("all");
+                      setPriorityFilter("all");
+                    }}
+                    data-testid="button-clear-filters"
+                  >
+                    <X className="h-3 w-3" />
+                    Clear
+                  </Button>
+                )}
+              </div>
+              
+              <Tabs value={view} onValueChange={(v: any) => setView(v)}>
+                <TabsList className="h-8">
+                  <TabsTrigger value="list" className="gap-1.5 h-7" data-testid="tab-view-list">
+                    <List className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline text-xs">List</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="board" className="gap-1.5 h-7" data-testid="tab-view-board">
+                    <LayoutGrid className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline text-xs">Board</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="calendar" className="gap-1.5 h-7" data-testid="tab-view-calendar">
+                    <Calendar className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline text-xs">Calendar</span>
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
           </div>
         </div>
 
@@ -121,24 +209,44 @@ export default function ListView() {
           ) : (
             <>
               {view === "list" && (
-                <div className="divide-y divide-border">
-                  {mainTasks.map((task) => (
-                    <TaskRow
-                      key={task.id}
-                      task={task}
-                      onTaskClick={handleTaskClick}
-                      onToggleComplete={handleToggleComplete}
-                    />
-                  ))}
-                </div>
+                filteredTasks.length > 0 ? (
+                  <div className="divide-y divide-border">
+                    {filteredTasks.map((task) => (
+                      <TaskRow
+                        key={task.id}
+                        task={task}
+                        onTaskClick={handleTaskClick}
+                        onToggleComplete={handleToggleComplete}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-center py-12">
+                    <div className="text-center">
+                      <p className="text-sm text-muted-foreground">No tasks match your filters</p>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setSearchQuery("");
+                          setStatusFilter("all");
+                          setPriorityFilter("all");
+                        }}
+                        className="mt-2"
+                      >
+                        Clear all filters
+                      </Button>
+                    </div>
+                  </div>
+                )
               )}
 
               {view === "board" && (
-                <TaskBoardView tasks={tasks} onTaskClick={handleTaskClick} />
+                <TaskBoardView tasks={filteredTasks} onTaskClick={handleTaskClick} />
               )}
 
               {view === "calendar" && (
-                <TaskCalendarView tasks={tasks} onTaskClick={handleTaskClick} />
+                <TaskCalendarView tasks={filteredTasks} onTaskClick={handleTaskClick} />
               )}
             </>
           )}

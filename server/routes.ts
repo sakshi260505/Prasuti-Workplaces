@@ -376,7 +376,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/tasks/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
-      const data = updateTaskSchema.parse(req.body);
+      const body = req.body;
+      
+      const parsedBody = {
+        ...body,
+        dueDate: body.dueDate ? new Date(body.dueDate) : undefined,
+      };
+
+      const data = updateTaskSchema.parse(parsedBody);
       const updated = await storage.updateTask(req.params.id, data);
       if (!updated) {
         return res.status(404).json({ message: "Task not found" });

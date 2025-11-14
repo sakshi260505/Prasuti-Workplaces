@@ -2,6 +2,7 @@ import { Search, Plus, Bell, Settings } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -14,9 +15,11 @@ import {
 interface TopBarProps {
   breadcrumbs?: { label: string; href?: string }[];
   onCreateTask?: () => void;
+  searchQuery?: string;
+  onSearchChange?: (query: string) => void;
 }
 
-export function TopBar({ breadcrumbs = [], onCreateTask }: TopBarProps) {
+export function TopBar({ breadcrumbs = [], onCreateTask, searchQuery = "", onSearchChange }: TopBarProps) {
   return (
     <header className="flex h-14 items-center justify-between gap-4 border-b border-border bg-background px-4">
       <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -49,6 +52,8 @@ export function TopBar({ breadcrumbs = [], onCreateTask }: TopBarProps) {
             type="search"
             placeholder="Search tasks..."
             className="pl-9"
+            value={searchQuery}
+            onChange={(e) => onSearchChange?.(e.target.value)}
             data-testid="input-search"
           />
         </div>
@@ -63,6 +68,8 @@ export function TopBar({ breadcrumbs = [], onCreateTask }: TopBarProps) {
             <span className="hidden md:inline">New Task</span>
           </Button>
         )}
+
+        <ThemeToggle />
 
         <Button size="icon" variant="ghost" data-testid="button-notifications">
           <Bell className="h-4 w-4" />

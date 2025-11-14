@@ -31,68 +31,68 @@ export default function Home() {
     <div className="flex flex-col h-screen">
       <TopBar breadcrumbs={[{ label: "Home" }]} />
 
-      <div className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-7xl mx-auto space-y-6">
+      <div className="flex-1 overflow-y-auto p-4">
+        <div className="max-w-7xl mx-auto space-y-4">
           <div>
-            <h1 className="text-2xl font-semibold mb-2">
+            <h1 className="text-xl font-semibold mb-1">
               Welcome back{workspace ? ` to ${workspace.name}` : ""}!
             </h1>
-            <p className="text-muted-foreground">
-              Here's an overview of your tasks and recent activity
+            <p className="text-sm text-muted-foreground">
+              Overview of your tasks and recent activity
             </p>
           </div>
 
           {tasksLoading ? (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
               {[...Array(4)].map((_, i) => (
-                <Card key={i} className="p-6">
-                  <Skeleton className="h-4 w-20 mb-4" />
-                  <Skeleton className="h-8 w-12" />
+                <Card key={i} className="p-4">
+                  <Skeleton className="h-3 w-16 mb-3" />
+                  <Skeleton className="h-6 w-10" />
                 </Card>
               ))}
             </div>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <Card className="p-6">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-muted-foreground">Total Tasks</span>
-                  <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+              <Card className="p-4">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">Total Tasks</span>
+                  <CheckCircle2 className="h-3.5 w-3.5 text-muted-foreground" />
                 </div>
-                <div className="text-3xl font-bold">{myTasks.length}</div>
+                <div className="text-2xl font-bold">{myTasks.length}</div>
               </Card>
 
-              <Card className="p-6">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-muted-foreground">To Do</span>
-                  <Circle className="h-4 w-4 text-gray-500" />
+              <Card className="p-4">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">To Do</span>
+                  <Circle className="h-3.5 w-3.5 text-gray-500" />
                 </div>
-                <div className="text-3xl font-bold">{todoTasks.length}</div>
+                <div className="text-2xl font-bold">{todoTasks.length}</div>
               </Card>
 
-              <Card className="p-6">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-muted-foreground">In Progress</span>
-                  <Clock className="h-4 w-4 text-blue-500" />
+              <Card className="p-4">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">In Progress</span>
+                  <Clock className="h-3.5 w-3.5 text-blue-500" />
                 </div>
-                <div className="text-3xl font-bold">{inProgressTasks.length}</div>
+                <div className="text-2xl font-bold">{inProgressTasks.length}</div>
               </Card>
 
-              <Card className="p-6">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-muted-foreground">Completed</span>
-                  <CheckCircle2 className="h-4 w-4 text-green-500" />
+              <Card className="p-4">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">Completed</span>
+                  <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
                 </div>
-                <div className="text-3xl font-bold">{completedTasks.length}</div>
+                <div className="text-2xl font-bold">{completedTasks.length}</div>
               </Card>
             </div>
           )}
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid gap-3 lg:grid-cols-2">
             <Card>
-              <div className="p-6 border-b border-border">
-                <h2 className="text-lg font-semibold">My Tasks</h2>
+              <div className="p-4 border-b border-border">
+                <h2 className="text-base font-semibold">My Tasks</h2>
               </div>
-              <div className="p-6">
+              <div className="p-4">
                 {tasksLoading ? (
                   <div className="space-y-3">
                     {[...Array(3)].map((_, i) => (
@@ -100,11 +100,11 @@ export default function Home() {
                     ))}
                   </div>
                 ) : myTasks.length > 0 ? (
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     {myTasks.slice(0, 5).map((task) => (
                       <div
                         key={task.id}
-                        className="flex items-center justify-between p-3 rounded-lg border border-border hover-elevate"
+                        className="flex items-center justify-between p-2.5 rounded-md border border-border hover-elevate"
                       >
                         <div className="flex-1 min-w-0">
                           <div className="font-medium text-sm truncate">{task.name}</div>
@@ -115,7 +115,7 @@ export default function Home() {
                       </div>
                     ))}
                     {myTasks.length > 5 && (
-                      <Button variant="ghost" className="w-full" size="sm">
+                      <Button variant="ghost" className="w-full h-8" size="sm">
                         View all {myTasks.length} tasks
                       </Button>
                     )}
@@ -132,10 +132,10 @@ export default function Home() {
             </Card>
 
             <Card>
-              <div className="p-6 border-b border-border">
-                <h2 className="text-lg font-semibold">Recent Activity</h2>
+              <div className="p-4 border-b border-border">
+                <h2 className="text-base font-semibold">Recent Activity</h2>
               </div>
-              <div className="p-6">
+              <div className="p-4">
                 {activityLoading ? (
                   <div className="space-y-3">
                     {[...Array(3)].map((_, i) => (
@@ -143,21 +143,21 @@ export default function Home() {
                     ))}
                   </div>
                 ) : recentActivity.length > 0 ? (
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     {recentActivity.slice(0, 5).map((activity, i) => (
-                      <div key={i} className="flex items-start gap-3 text-sm">
-                        <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center shrink-0">
-                          <TrendingUp className="h-4 w-4" />
+                      <div key={i} className="flex items-start gap-2.5 text-sm">
+                        <div className="h-7 w-7 rounded-full bg-muted flex items-center justify-center shrink-0">
+                          <TrendingUp className="h-3.5 w-3.5" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-foreground">{activity.description}</p>
+                          <p className="text-sm text-foreground">{activity.description}</p>
                           <p className="text-xs text-muted-foreground">{activity.time}</p>
                         </div>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="text-center text-sm text-muted-foreground py-8">
+                  <div className="text-center text-sm text-muted-foreground py-6">
                     No recent activity
                   </div>
                 )}

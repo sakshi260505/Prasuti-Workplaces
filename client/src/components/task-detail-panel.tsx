@@ -7,9 +7,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { PriorityBadge } from "./priority-badge";
 import { StatusBadge } from "./status-badge";
-import { X, User, Calendar, Flag, Tag, Send } from "lucide-react";
+import { X, User, Calendar, Flag, Tag, Send, CalendarIcon, Clock } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -39,11 +42,12 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
   });
 
   const updateTaskMutation = useMutation({
-    mutationFn: async (data: { name?: string; description?: string }) => {
+    mutationFn: async (data: { name?: string; description?: string; status?: string; priority?: string; dueDate?: Date | null; timeEstimate?: number | null; timeSpent?: number | null }) => {
       return await apiRequest("PATCH", `/api/tasks/${taskId}`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tasks", taskId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/lists"] });
       toast({
         title: "Success",
         description: "Task updated successfully",
@@ -184,10 +188,34 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge status={task.status} />
-                {task.priority && task.priority !== "normal" && (
-                  <PriorityBadge priority={task.priority} />
-                )}
+                <Select
+                  value={task.status}
+                  onValueChange={(value) => updateTaskMutation.mutate({ status: value })}
+                >
+                  <SelectTrigger className="h-7 w-auto" data-testid="select-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todo">To Do</SelectItem>
+                    <SelectItem value="in_progress">In Progress</SelectItem>
+                    <SelectItem value="done">Done</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={task.priority || "normal"}
+                  onValueChange={(value) => updateTaskMutation.mutate({ priority: value })}
+                >
+                  <SelectTrigger className="h-7 w-auto" data-testid="select-priority">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="low">Low</SelectItem>
+                    <SelectItem value="normal">Normal</SelectItem>
+                    <SelectItem value="high">High</SelectItem>
+                    <SelectItem value="urgent">Urgent</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </SheetHeader>
 
@@ -238,13 +266,33 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                     )}
                   </div>
 
-                  {task.dueDate && (
-                    <div className="flex items-center gap-2 text-sm">
-                      <Calendar className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-muted-foreground">Due Date</span>
-                      <span className="ml-auto">{format(new Date(task.dueDate), "PPP")}</span>
-                    </div>
-                  )}
+                  <div className="flex items-center gap-2 text-sm">
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-muted-foreground">Due Date</span>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="ml-auto h-8 gap-2"
+                          data-testid="button-due-date"
+                        >
+                          <CalendarIcon className="h-3.5 w-3.5" />
+                          {task.dueDate ? format(new Date(task.dueDate), "PPP") : "Set date"}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="end">
+                        <CalendarComponent
+                          mode="single"
+                          selected={task.dueDate ? new Date(task.dueDate) : undefined}
+                          onSelect={(date) => {
+                            updateTaskMutation.mutate({ dueDate: date || null });
+                          }}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
 
                   {task.tags && task.tags.length > 0 && (
                     <div className="flex items-start gap-2 text-sm">
@@ -260,6 +308,67 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                             {tagData.name}
                           </Badge>
                         ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <Separator />
+
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 text-sm">
+                    <Clock className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-muted-foreground">Time Estimate</span>
+                    <div className="ml-auto flex items-center gap-1">
+                      <Input
+                        type="number"
+                        min="0"
+                        placeholder="0"
+                        value={task.timeEstimate || ""}
+                        onChange={(e) => {
+                          const value = e.target.value ? parseInt(e.target.value) : null;
+                          updateTaskMutation.mutate({ timeEstimate: value });
+                        }}
+                        className="h-7 w-16 text-center"
+                        data-testid="input-time-estimate"
+                      />
+                      <span className="text-xs text-muted-foreground">min</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 text-sm">
+                    <Clock className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-muted-foreground">Time Spent</span>
+                    <div className="ml-auto flex items-center gap-1">
+                      <Input
+                        type="number"
+                        min="0"
+                        placeholder="0"
+                        value={task.timeSpent || ""}
+                        onChange={(e) => {
+                          const value = e.target.value ? parseInt(e.target.value) : null;
+                          updateTaskMutation.mutate({ timeSpent: value });
+                        }}
+                        className="h-7 w-16 text-center"
+                        data-testid="input-time-spent"
+                      />
+                      <span className="text-xs text-muted-foreground">min</span>
+                    </div>
+                  </div>
+
+                  {task.timeEstimate && task.timeEstimate > 0 && (
+                    <div className="flex items-center gap-2 text-sm">
+                      <div className="w-full">
+                        <div className="flex justify-between text-xs text-muted-foreground mb-1">
+                          <span>Progress</span>
+                          <span>{Math.min(100, Math.round(((task.timeSpent || 0) / (task.timeEstimate || 1)) * 100))}%</span>
+                        </div>
+                        <div className="h-2 bg-muted rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-primary transition-all"
+                            style={{ width: `${Math.min(100, ((task.timeSpent || 0) / (task.timeEstimate || 1)) * 100)}%` }}
+                          />
+                        </div>
                       </div>
                     </div>
                   )}

@@ -102,6 +102,8 @@ export const tasks = pgTable("tasks", {
   assigneeId: varchar("assignee_id").references(() => users.id, { onDelete: "set null" }),
   creatorId: varchar("creator_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   position: integer("position").default(0), // for ordering
+  timeEstimate: integer("time_estimate"), // in minutes
+  timeSpent: integer("time_spent").default(0), // in minutes
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -456,6 +458,8 @@ export const insertTaskSchema = createInsertSchema(tasks).pick({
   dueDate: true,
   assigneeId: true,
   position: true,
+  timeEstimate: true,
+  timeSpent: true,
 });
 
 export const updateTaskSchema = insertTaskSchema.partial();
