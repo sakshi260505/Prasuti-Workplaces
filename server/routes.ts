@@ -16,6 +16,8 @@ import {
   insertCommentSchema,
   insertChatChannelSchema,
   insertChatMessageSchema,
+  insertBrainConversationSchema,
+  insertBrainMessageSchema,
 } from "@shared/schema";
 
 interface AuthRequest extends Request {
@@ -669,6 +671,131 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching messages:", error);
       res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  // Brain conversation routes
+  app.post("/api/brain/conversations", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      // Get user's current workspace instead of trusting client
+      const workspace = await storage.getCurrentWorkspace(userId);
+      if (!workspace) {
+        return res.status(400).json({ message: "No workspace found" });
+      }
+
+      const data = insertBrainConversationSchema.parse(req.body);
+      // Override workspaceId with server-side value
+      const conversationData = { ...data, workspaceId: workspace.id };
+      const conversation = await storage.createBrainConversation(conversationData, userId);
+      res.json(conversation);
+    } catch (error: any) {
+      console.error("Error creating brain conversation:", error);
+      res.status(400).json({ message: error.message || "Failed to create conversation" });
+    }
+  });
+
+  app.get("/api/brain/conversations", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const conversations = await storage.getUserBrainConversations(userId);
+      
+      const conversationsWithMessages = await Promise.all(
+        conversations.map(async (conv) => {
+          const messages = await storage.getConversationMessages(conv.id);
+          return { ...conv, messages };
+        })
+      );
+
+      res.json(conversationsWithMessages);
+    } catch (error) {
+      console.error("Error fetching brain conversations:", error);
+      res.status(500).json({ message: "Failed to fetch conversations" });
+    }
+  });
+
+  app.get("/api/brain/conversations/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const conversation = await storage.getBrainConversation(req.params.id);
+      if (!conversation) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+
+      if (conversation.userId !== userId) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const messages = await storage.getConversationMessages(req.params.id);
+      res.json({ ...conversation, messages });
+    } catch (error) {
+      console.error("Error fetching conversation:", error);
+      res.status(500).json({ message: "Failed to fetch conversation" });
+    }
+  });
+
+  app.delete("/api/brain/conversations/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const conversation = await storage.getBrainConversation(req.params.id);
+      if (!conversation) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+
+      if (conversation.userId !== userId) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      await storage.deleteBrainConversation(req.params.id);
+      res.json({ message: "Conversation deleted" });
+    } catch (error) {
+      console.error("Error deleting conversation:", error);
+      res.status(500).json({ message: "Failed to delete conversation" });
+    }
+  });
+
+  // Brain message routes
+  app.post("/api/brain/messages", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const data = insertBrainMessageSchema.parse(req.body);
+      
+      // Verify user owns the conversation
+      const conversation = await storage.getBrainConversation(data.conversationId);
+      if (!conversation) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+      
+      // Ensure conversation belongs to the authenticated user
+      if (conversation.userId !== userId) {
+        return res.status(403).json({ message: "Access denied - not your conversation" });
+      }
+
+      const message = await storage.createBrainMessage(data);
+      res.json(message);
+    } catch (error: any) {
+      console.error("Error creating brain message:", error);
+      res.status(400).json({ message: error.message || "Failed to create message" });
     }
   });
 

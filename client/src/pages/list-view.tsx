@@ -7,11 +7,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TaskRow } from "@/components/task-row";
 import { TaskBoardView } from "@/components/task-board-view";
 import { TaskCalendarView } from "@/components/task-calendar-view";
+import { TaskTableView } from "@/components/task-table-view";
 import { CreateTaskDialog } from "@/components/create-task-dialog";
 import { TaskDetailPanel } from "@/components/task-detail-panel";
 import { EmptyState } from "@/components/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { List, LayoutGrid, Calendar, Filter, X } from "lucide-react";
+import { List, LayoutGrid, Calendar, Filter, X, Table } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { apiRequest } from "@/lib/queryClient";
@@ -24,7 +25,7 @@ export default function ListView() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const [view, setView] = useState<"list" | "board" | "calendar">("list");
+  const [view, setView] = useState<"list" | "board" | "calendar" | "table">("list");
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [detailPanelOpen, setDetailPanelOpen] = useState(false);
@@ -186,6 +187,10 @@ export default function ListView() {
                     <Calendar className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline text-xs">Calendar</span>
                   </TabsTrigger>
+                  <TabsTrigger value="table" className="gap-1.5 h-7" data-testid="tab-view-table">
+                    <Table className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline text-xs">Table</span>
+                  </TabsTrigger>
                 </TabsList>
               </Tabs>
             </div>
@@ -247,6 +252,10 @@ export default function ListView() {
 
               {view === "calendar" && (
                 <TaskCalendarView tasks={filteredTasks} onTaskClick={handleTaskClick} />
+              )}
+
+              {view === "table" && (
+                <TaskTableView tasks={filteredTasks} onTaskClick={handleTaskClick} />
               )}
             </>
           )}

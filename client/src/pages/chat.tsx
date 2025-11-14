@@ -10,7 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Send, Hash, Lock, Users, Plus, Video, Phone, Settings as SettingsIcon, Search } from "lucide-react";
+import { Send, Hash, Lock, Users, Plus, Video, Phone, Settings as SettingsIcon, Search, CheckSquare, FileText } from "lucide-react";
 import { apiRequest, queryClient as globalQueryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { format, isToday, isYesterday } from "date-fns";
@@ -139,6 +139,30 @@ export default function Chat() {
 
   const messageGroups = groupMessagesByDate(messages);
 
+  const QUICK_ACTIONS = [
+    {
+      title: "Track Tasks",
+      description: "Manage tasks, googly, and more",
+      icon: CheckSquare,
+      color: "bg-purple-500/10 text-purple-600 dark:text-purple-400",
+      testId: "action-track-tasks",
+    },
+    {
+      title: "Add Doc",
+      description: "Take notes or create detailed documents",
+      icon: FileText,
+      color: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+      testId: "action-add-doc",
+    },
+    {
+      title: "Start SyncUp",
+      description: "Jump on a quick call or video call",
+      icon: Video,
+      color: "bg-green-500/10 text-green-600 dark:text-green-400",
+      testId: "action-start-syncup",
+    },
+  ];
+
   const chatContent = !channelId ? (
     <div className="flex flex-col h-screen">
       <div className="flex-1 flex items-center justify-center text-muted-foreground">
@@ -197,6 +221,29 @@ export default function Chat() {
 
       <ScrollArea className="flex-1 p-4">
         <div className="max-w-4xl mx-auto space-y-6">
+          {/* Quick Actions */}
+          {messages.length === 0 && !messagesLoading && (
+            <div className="grid gap-3 md:grid-cols-3 mb-6">
+              {QUICK_ACTIONS.map((action) => (
+                <button
+                  key={action.title}
+                  className="flex flex-col gap-2 p-4 rounded-lg border border-border hover-elevate text-left group"
+                  data-testid={action.testId}
+                >
+                  <div className={`h-10 w-10 rounded-md flex items-center justify-center ${action.color}`}>
+                    <action.icon className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-sm mb-0.5">{action.title}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {action.description}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+
           {messagesLoading ? (
             <div className="space-y-4">
               {[...Array(5)].map((_, i) => (

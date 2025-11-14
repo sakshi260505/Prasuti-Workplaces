@@ -15,6 +15,8 @@ import {
   chatChannels,
   chatChannelMembers,
   chatMessages,
+  brainConversations,
+  brainMessages,
   type User,
   type UpsertUser,
   type Workspace,
@@ -42,6 +44,10 @@ import {
   type ChatChannelMember,
   type ChatMessage,
   type InsertChatMessage,
+  type BrainConversation,
+  type InsertBrainConversation,
+  type BrainMessage,
+  type InsertBrainMessage,
 } from "@shared/schema";
 import { db, hasDatabaseUrl } from "./db";
 import { eq, and, desc, asc, inArray } from "drizzle-orm";
@@ -124,6 +130,17 @@ export interface IStorage {
   createChatMessage(message: InsertChatMessage, userId: string): Promise<ChatMessage>;
   getChannelMessages(channelId: string, limit?: number): Promise<ChatMessage[]>;
   deleteChatMessage(id: string): Promise<void>;
+
+  // Brain conversation operations
+  createBrainConversation(conversation: InsertBrainConversation, userId: string): Promise<BrainConversation>;
+  getBrainConversation(id: string): Promise<BrainConversation | undefined>;
+  getUserBrainConversations(userId: string): Promise<BrainConversation[]>;
+  deleteBrainConversation(id: string): Promise<void>;
+
+  // Brain message operations
+  createBrainMessage(message: InsertBrainMessage): Promise<BrainMessage>;
+  getConversationMessages(conversationId: string): Promise<BrainMessage[]>;
+  deleteBrainMessage(id: string): Promise<void>;
 }
 
 // In-memory storage implementation for when DATABASE_URL is not configured
@@ -144,6 +161,8 @@ export class MemStorage implements IStorage {
   private chatChannels: Map<string, ChatChannel> = new Map();
   private chatChannelMembers: Map<string, ChatChannelMember> = new Map();
   private chatMessages: Map<string, ChatMessage> = new Map();
+  private brainConversations: Map<string, BrainConversation> = new Map();
+  private brainMessages: Map<string, BrainMessage> = new Map();
 
   async getUser(id: string): Promise<User | undefined> {
     return this.users.get(id);
@@ -539,6 +558,67 @@ export class MemStorage implements IStorage {
 
   async deleteChatMessage(id: string): Promise<void> {
     this.chatMessages.delete(id);
+  }
+
+  // Brain conversation operations
+  async createBrainConversation(conversationData: InsertBrainConversation, userId: string): Promise<BrainConversation> {
+    const id = generateId();
+    const conversation: BrainConversation = {
+      id,
+      ...conversationData,
+      userId,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.brainConversations.set(id, conversation);
+    return conversation;
+  }
+
+  async getBrainConversation(id: string): Promise<BrainConversation | undefined> {
+    return this.brainConversations.get(id);
+  }
+
+  async getUserBrainConversations(userId: string): Promise<BrainConversation[]> {
+    return Array.from(this.brainConversations.values())
+      .filter((c) => c.userId === userId)
+      .sort((a, b) => (b.updatedAt?.getTime() || 0) - (a.updatedAt?.getTime() || 0));
+  }
+
+  async deleteBrainConversation(id: string): Promise<void> {
+    this.brainConversations.delete(id);
+    Array.from(this.brainMessages.entries())
+      .filter(([_, msg]) => msg.conversationId === id)
+      .forEach(([msgId]) => this.brainMessages.delete(msgId));
+  }
+
+  // Brain message operations
+  async createBrainMessage(messageData: InsertBrainMessage): Promise<BrainMessage> {
+    const id = generateId();
+    const message: BrainMessage = {
+      id,
+      ...messageData,
+      createdAt: new Date(),
+    };
+    this.brainMessages.set(id, message);
+
+    // Update conversation updatedAt
+    const conversation = this.brainConversations.get(messageData.conversationId);
+    if (conversation) {
+      conversation.updatedAt = new Date();
+      this.brainConversations.set(conversation.id, conversation);
+    }
+
+    return message;
+  }
+
+  async getConversationMessages(conversationId: string): Promise<BrainMessage[]> {
+    return Array.from(this.brainMessages.values())
+      .filter((m) => m.conversationId === conversationId)
+      .sort((a, b) => (a.createdAt?.getTime() || 0) - (b.createdAt?.getTime() || 0));
+  }
+
+  async deleteBrainMessage(id: string): Promise<void> {
+    this.brainMessages.delete(id);
   }
 }
 
@@ -945,6 +1025,63 @@ class DatabaseStorage implements IStorage {
 
   async deleteChatMessage(id: string): Promise<void> {
     await db.delete(chatMessages).where(eq(chatMessages.id, id));
+  }
+
+  // Brain conversation operations
+  async createBrainConversation(conversationData: InsertBrainConversation, userId: string): Promise<BrainConversation> {
+    const [conversation] = await db
+      .insert(brainConversations)
+      .values({ ...conversationData, userId })
+      .returning();
+    return conversation;
+  }
+
+  async getBrainConversation(id: string): Promise<BrainConversation | undefined> {
+    const [conversation] = await db
+      .select()
+      .from(brainConversations)
+      .where(eq(brainConversations.id, id));
+    return conversation || undefined;
+  }
+
+  async getUserBrainConversations(userId: string): Promise<BrainConversation[]> {
+    return await db
+      .select()
+      .from(brainConversations)
+      .where(eq(brainConversations.userId, userId))
+      .orderBy(desc(brainConversations.updatedAt));
+  }
+
+  async deleteBrainConversation(id: string): Promise<void> {
+    await db.delete(brainConversations).where(eq(brainConversations.id, id));
+  }
+
+  // Brain message operations
+  async createBrainMessage(messageData: InsertBrainMessage): Promise<BrainMessage> {
+    const [message] = await db
+      .insert(brainMessages)
+      .values(messageData)
+      .returning();
+
+    // Update conversation updatedAt
+    await db
+      .update(brainConversations)
+      .set({ updatedAt: new Date() })
+      .where(eq(brainConversations.id, messageData.conversationId));
+
+    return message;
+  }
+
+  async getConversationMessages(conversationId: string): Promise<BrainMessage[]> {
+    return await db
+      .select()
+      .from(brainMessages)
+      .where(eq(brainMessages.conversationId, conversationId))
+      .orderBy(asc(brainMessages.createdAt));
+  }
+
+  async deleteBrainMessage(id: string): Promise<void> {
+    await db.delete(brainMessages).where(eq(brainMessages.id, id));
   }
 }
 
