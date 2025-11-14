@@ -179,6 +179,37 @@ export const brainMessages = pgTable("brain_messages", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Chat channels
+export const chatChannels = pgTable("chat_channels", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description"),
+  workspaceId: varchar("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  isPrivate: boolean("is_private").default(false),
+  isDirect: boolean("is_direct").default(false), // true for DMs
+  createdBy: varchar("created_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Chat channel members
+export const chatChannelMembers = pgTable("chat_channel_members", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  channelId: varchar("channel_id").notNull().references(() => chatChannels.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  joinedAt: timestamp("joined_at").defaultNow(),
+});
+
+// Chat messages
+export const chatMessages = pgTable("chat_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  channelId: varchar("channel_id").notNull().references(() => chatChannels.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   ownedWorkspaces: many(workspaces),
@@ -348,6 +379,41 @@ export const brainMessagesRelations = relations(brainMessages, ({ one }) => ({
   }),
 }));
 
+export const chatChannelsRelations = relations(chatChannels, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [chatChannels.workspaceId],
+    references: [workspaces.id],
+  }),
+  creator: one(users, {
+    fields: [chatChannels.createdBy],
+    references: [users.id],
+  }),
+  members: many(chatChannelMembers),
+  messages: many(chatMessages),
+}));
+
+export const chatChannelMembersRelations = relations(chatChannelMembers, ({ one }) => ({
+  channel: one(chatChannels, {
+    fields: [chatChannelMembers.channelId],
+    references: [chatChannels.id],
+  }),
+  user: one(users, {
+    fields: [chatChannelMembers.userId],
+    references: [users.id],
+  }),
+}));
+
+export const chatMessagesRelations = relations(chatMessages, ({ one }) => ({
+  channel: one(chatChannels, {
+    fields: [chatMessages.channelId],
+    references: [chatChannels.id],
+  }),
+  user: one(users, {
+    fields: [chatMessages.userId],
+    references: [users.id],
+  }),
+}));
+
 // Insert schemas
 export const upsertUserSchema = createInsertSchema(users).pick({
   id: true,
@@ -429,6 +495,19 @@ export const insertBrainMessageSchema = createInsertSchema(brainMessages).pick({
   content: true,
 });
 
+export const insertChatChannelSchema = createInsertSchema(chatChannels).pick({
+  name: true,
+  description: true,
+  workspaceId: true,
+  isPrivate: true,
+  isDirect: true,
+});
+
+export const insertChatMessageSchema = createInsertSchema(chatMessages).pick({
+  channelId: true,
+  content: true,
+});
+
 // Type exports
 export type UpsertUser = z.infer<typeof upsertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -470,6 +549,14 @@ export type BrainConversation = typeof brainConversations.$inferSelect;
 export type InsertBrainMessage = z.infer<typeof insertBrainMessageSchema>;
 export type BrainMessage = typeof brainMessages.$inferSelect;
 
+export type InsertChatChannel = z.infer<typeof insertChatChannelSchema>;
+export type ChatChannel = typeof chatChannels.$inferSelect;
+
+export type ChatChannelMember = typeof chatChannelMembers.$inferSelect;
+
+export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
+export type ChatMessage = typeof chatMessages.$inferSelect;
+
 // Extended types with relations for frontend use
 export type TaskWithDetails = Task & {
   assignee?: User | null;
@@ -491,4 +578,13 @@ export type SpaceWithLists = Space & {
 
 export type BrainConversationWithMessages = BrainConversation & {
   messages: BrainMessage[];
+};
+
+export type ChatChannelWithDetails = ChatChannel & {
+  members?: (ChatChannelMember & { user: User })[];
+  messages?: (ChatMessage & { user: User })[];
+};
+
+export type ChatMessageWithUser = ChatMessage & {
+  user: User;
 };
