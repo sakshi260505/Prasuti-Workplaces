@@ -35,7 +35,7 @@ import {
   type InsertComment,
   type WorkspaceMember,
 } from "@shared/schema";
-import { db, hasDatabaseUrl } from "./db";
+import { db } from "./db";
 import { eq, and, desc, asc, inArray } from "drizzle-orm";
 
 function generateId(): string {
@@ -434,7 +434,7 @@ export class MemStorage implements IStorage {
   }
 }
 
-export class DatabaseStorage implements IStorage {
+class DatabaseStorage implements IStorage {
   // User operations
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
@@ -758,4 +758,4 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-export const storage: IStorage = hasDatabaseUrl ? new DatabaseStorage() : new MemStorage();
+export const storage = new DatabaseStorage();
