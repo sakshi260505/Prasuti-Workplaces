@@ -6,6 +6,7 @@ import session from "express-session";
 import type { Express, RequestHandler } from "express";
 import memoize from "memoizee";
 import connectPg from "connect-pg-simple";
+import MemoryStore from "memorystore";
 import { storage } from "./storage";
 
 const getOidcConfig = memoize(
@@ -19,14 +20,30 @@ const getOidcConfig = memoize(
 );
 
 export function getSession() {
+  if (!process.env.SESSION_SECRET) {
+    throw new Error("SESSION_SECRET environment variable must be set");
+  }
+
   const sessionTtl = 7 * 24 * 60 * 60 * 1000;
-  const pgStore = connectPg(session);
-  const sessionStore = new pgStore({
-    conString: process.env.DATABASE_URL,
-    createTableIfMissing: false,
-    ttl: sessionTtl,
-    tableName: "sessions",
-  });
+  
+  let sessionStore;
+  if (process.env.DATABASE_URL && process.env.DATABASE_URL.trim() !== '') {
+    const pgStore = connectPg(session);
+    sessionStore = new pgStore({
+      conString: process.env.DATABASE_URL,
+      createTableIfMissing: false,
+      ttl: sessionTtl,
+      tableName: "sessions",
+    });
+    console.log("✅ Using PostgreSQL session store");
+  } else {
+    const MemStore = MemoryStore(session);
+    sessionStore = new MemStore({
+      checkPeriod: sessionTtl,
+    });
+    console.warn("⚠️  Using in-memory session store - sessions will not persist across restarts");
+  }
+
   return session({
     secret: process.env.SESSION_SECRET!,
     store: sessionStore,
