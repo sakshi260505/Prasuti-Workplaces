@@ -47,13 +47,13 @@ export default function Home() {
     <div className="flex flex-col h-screen">
       <TopBar breadcrumbs={[{ label: "Home" }]} />
 
-      <div className="flex-1 overflow-y-auto p-2">
-        <div className="max-w-7xl mx-auto space-y-2">
-          <div className="px-1">
-            <h1 className="text-base font-semibold">
+      <div className="flex-1 overflow-y-auto p-3">
+        <div className="max-w-7xl mx-auto space-y-3">
+          <div>
+            <h1 className="text-lg font-semibold">
               Welcome back{workspace ? ` to ${workspace.name}` : ""}!
             </h1>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Overview of your tasks and recent activity
             </p>
           </div>
@@ -68,50 +68,50 @@ export default function Home() {
               ))}
             </div>
           ) : (
-            <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-5">
-              <Card className="p-2 hover-elevate">
-                <div className="flex items-center justify-between mb-0.5">
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
+              <Card className="p-3 hover-elevate">
+                <div className="flex items-center justify-between mb-1">
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Total</span>
-                  <ListTodo className="h-3 w-3 text-muted-foreground" />
+                  <ListTodo className="h-3.5 w-3.5 text-muted-foreground" />
                 </div>
-                <div className="text-lg font-bold">{myTasks.length}</div>
-                <p className="text-[10px] text-muted-foreground">All tasks</p>
+                <div className="text-2xl font-bold">{myTasks.length}</div>
+                <p className="text-xs text-muted-foreground mt-0.5">All tasks</p>
               </Card>
 
-              <Card className="p-2 hover-elevate">
-                <div className="flex items-center justify-between mb-0.5">
+              <Card className="p-3 hover-elevate">
+                <div className="flex items-center justify-between mb-1">
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">In Progress</span>
-                  <Clock className="h-3 w-3 text-blue-500" />
+                  <Clock className="h-3.5 w-3.5 text-blue-500" />
                 </div>
-                <div className="text-lg font-bold">{inProgressTasks.length}</div>
-                <p className="text-[10px] text-muted-foreground">Active</p>
+                <div className="text-2xl font-bold">{inProgressTasks.length}</div>
+                <p className="text-xs text-muted-foreground mt-0.5">Active</p>
               </Card>
 
-              <Card className="p-2 hover-elevate">
-                <div className="flex items-center justify-between mb-0.5">
+              <Card className="p-3 hover-elevate">
+                <div className="flex items-center justify-between mb-1">
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Completed</span>
-                  <CheckCircle2 className="h-3 w-3 text-green-500" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
                 </div>
-                <div className="text-lg font-bold">{completedTasks.length}</div>
-                <p className="text-[10px] text-muted-foreground">{myTasks.length > 0 ? Math.round((completedTasks.length / myTasks.length) * 100) : 0}% done</p>
+                <div className="text-2xl font-bold">{completedTasks.length}</div>
+                <p className="text-xs text-muted-foreground mt-0.5">{myTasks.length > 0 ? Math.round((completedTasks.length / myTasks.length) * 100) : 0}% done</p>
               </Card>
 
-              <Card className="p-2 hover-elevate">
-                <div className="flex items-center justify-between mb-0.5">
+              <Card className="p-3 hover-elevate">
+                <div className="flex items-center justify-between mb-1">
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Overdue</span>
-                  <AlertCircle className="h-3 w-3 text-red-500" />
+                  <AlertCircle className="h-3.5 w-3.5 text-red-500" />
                 </div>
-                <div className="text-lg font-bold">{overdueTasks.length}</div>
-                <p className="text-[10px] text-muted-foreground">Need attention</p>
+                <div className="text-2xl font-bold">{overdueTasks.length}</div>
+                <p className="text-xs text-muted-foreground mt-0.5">Need attention</p>
               </Card>
 
-              <Card className="p-2 hover-elevate">
-                <div className="flex items-center justify-between mb-0.5">
+              <Card className="p-3 hover-elevate">
+                <div className="flex items-center justify-between mb-1">
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Due Soon</span>
-                  <CalendarIcon className="h-3 w-3 text-orange-500" />
+                  <CalendarIcon className="h-3.5 w-3.5 text-orange-500" />
                 </div>
-                <div className="text-lg font-bold">{dueSoonTasks.length}</div>
-                <p className="text-[10px] text-muted-foreground">Next 7 days</p>
+                <div className="text-2xl font-bold">{dueSoonTasks.length}</div>
+                <p className="text-xs text-muted-foreground mt-0.5">Next 7 days</p>
               </Card>
             </div>
           )}

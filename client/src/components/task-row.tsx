@@ -33,7 +33,7 @@ export function TaskRow({ task, isSubtask = false, onTaskClick, onToggleComplete
     <>
       <div
         className={cn(
-          "group flex items-center gap-2 px-3 py-2 border-b border-border hover-elevate rounded-none",
+          "group flex items-center gap-2.5 px-3 py-2.5 border-b border-border hover-elevate rounded-none",
           isSubtask && "pl-10 bg-muted/30"
         )}
       >

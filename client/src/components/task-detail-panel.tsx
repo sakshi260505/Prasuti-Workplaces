@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { PriorityBadge } from "./priority-badge";
 import { StatusBadge } from "./status-badge";
-import { X, User, Calendar, Flag, Tag, Send, CalendarIcon, Clock } from "lucide-react";
+import { X, User, Calendar, Flag, Tag, Send, CalendarIcon, Clock, Play, Pause, Square, CheckCircle2 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -35,6 +35,9 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
   const [tempDescription, setTempDescription] = useState("");
   const [cancelingNameEdit, setCancelingNameEdit] = useState(false);
   const [cancelingDescriptionEdit, setCancelingDescriptionEdit] = useState(false);
+  const [isTimerRunning, setIsTimerRunning] = useState(false);
+  const [currentSessionTime, setCurrentSessionTime] = useState(0);
+  const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const { data: task, isLoading } = useQuery<TaskWithDetails>({
     queryKey: ["/api/tasks", taskId || "no-task"],
@@ -141,6 +144,60 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
     const last = user.lastName?.[0] || "";
     return (first + last) || user.email?.[0]?.toUpperCase() || "";
   };
+
+  const formatTime = (minutes: number) => {
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    if (hours > 0) {
+      return `${hours}h ${mins}m`;
+    }
+    return `${mins}m`;
+  };
+
+  const handleStartTimer = () => {
+    setIsTimerRunning(true);
+  };
+
+  const handlePauseTimer = () => {
+    setIsTimerRunning(false);
+  };
+
+  const handleStopTimer = () => {
+    if (currentSessionTime > 0) {
+      const newTimeSpent = (task?.timeSpent || 0) + currentSessionTime;
+      updateTaskMutation.mutate({ timeSpent: newTimeSpent });
+    }
+    setIsTimerRunning(false);
+    setCurrentSessionTime(0);
+  };
+
+  useEffect(() => {
+    if (isTimerRunning) {
+      timerIntervalRef.current = setInterval(() => {
+        setCurrentSessionTime((prev) => prev + 1);
+      }, 60000); // Increment every minute
+    } else {
+      if (timerIntervalRef.current) {
+        clearInterval(timerIntervalRef.current);
+        timerIntervalRef.current = null;
+      }
+    }
+
+    return () => {
+      if (timerIntervalRef.current) {
+        clearInterval(timerIntervalRef.current);
+      }
+    };
+  }, [isTimerRunning]);
+
+  useEffect(() => {
+    if (!open) {
+      if (isTimerRunning) {
+        handleStopTimer();
+      }
+      setCurrentSessionTime(0);
+    }
+  }, [open]);
 
   if (!task && !isLoading) return null;
 
@@ -314,62 +371,106 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                 <Separator />
 
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-xs">
-                    <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="text-muted-foreground">Time Estimate</span>
-                    <div className="ml-auto flex items-center gap-1">
-                      <Input
-                        type="number"
-                        min="0"
-                        placeholder="0"
-                        value={task.timeEstimate || ""}
-                        onChange={(e) => {
-                          const value = e.target.value ? parseInt(e.target.value) : null;
-                          updateTaskMutation.mutate({ timeEstimate: value });
-                        }}
-                        className="w-16 text-center"
-                        data-testid="input-time-estimate"
-                      />
-                      <span className="text-xs text-muted-foreground">min</span>
-                    </div>
+                  <div className="flex items-center gap-2 text-xs font-medium">
+                    <Clock className="h-3.5 w-3.5" />
+                    <span>Time Tracking</span>
                   </div>
 
-                  <div className="flex items-center gap-2 text-xs">
-                    <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="text-muted-foreground">Time Spent</span>
-                    <div className="ml-auto flex items-center gap-1">
-                      <Input
-                        type="number"
-                        min="0"
-                        placeholder="0"
-                        value={task.timeSpent || ""}
-                        onChange={(e) => {
-                          const value = e.target.value ? parseInt(e.target.value) : null;
-                          updateTaskMutation.mutate({ timeSpent: value });
-                        }}
-                        className="w-16 text-center"
-                        data-testid="input-time-spent"
-                      />
-                      <span className="text-xs text-muted-foreground">min</span>
+                  <div className="p-2 rounded border border-border bg-muted/30 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">Estimate</span>
+                      <div className="flex items-center gap-1">
+                        <Input
+                          type="number"
+                          min="0"
+                          placeholder="0"
+                          value={task.timeEstimate || ""}
+                          onChange={(e) => {
+                            const value = e.target.value ? parseInt(e.target.value) : null;
+                            updateTaskMutation.mutate({ timeEstimate: value });
+                          }}
+                          className="w-14 h-6 text-center text-xs"
+                          data-testid="input-time-estimate"
+                        />
+                        <span className="text-xs text-muted-foreground">min</span>
+                      </div>
                     </div>
-                  </div>
 
-                  {task.timeEstimate && task.timeEstimate > 0 && (
-                    <div className="flex items-center gap-2 text-xs">
-                      <div className="w-full">
-                        <div className="flex justify-between text-xs text-muted-foreground mb-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">Logged</span>
+                      <span className="text-xs font-medium">
+                        {formatTime((task.timeSpent || 0) + currentSessionTime)}
+                      </span>
+                    </div>
+
+                    {currentSessionTime > 0 && (
+                      <div className="flex items-center justify-between text-blue-600 dark:text-blue-400">
+                        <span className="text-xs">Session</span>
+                        <span className="text-xs font-medium">{formatTime(currentSessionTime)}</span>
+                      </div>
+                    )}
+
+                    <div className="flex gap-1 pt-1">
+                      {!isTimerRunning && currentSessionTime === 0 ? (
+                        <Button
+                          size="sm"
+                          onClick={handleStartTimer}
+                          className="flex-1 gap-1 h-7"
+                          data-testid="button-start-timer"
+                        >
+                          <Play className="h-3 w-3" />
+                          Start Timer
+                        </Button>
+                      ) : (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={isTimerRunning ? handlePauseTimer : handleStartTimer}
+                            className="flex-1 gap-1 h-7"
+                            data-testid={isTimerRunning ? "button-pause-timer" : "button-resume-timer"}
+                          >
+                            {isTimerRunning ? (
+                              <>
+                                <Pause className="h-3 w-3" />
+                                Pause
+                              </>
+                            ) : (
+                              <>
+                                <Play className="h-3 w-3" />
+                                Resume
+                              </>
+                            )}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={handleStopTimer}
+                            className="flex-1 gap-1 h-7"
+                            data-testid="button-stop-timer"
+                          >
+                            <Square className="h-3 w-3" />
+                            Stop
+                          </Button>
+                        </>
+                      )}
+                    </div>
+
+                    {task.timeEstimate && task.timeEstimate > 0 && (
+                      <div className="pt-1">
+                        <div className="flex justify-between text-[10px] text-muted-foreground mb-0.5">
                           <span>Progress</span>
-                          <span>{Math.min(100, Math.round(((task.timeSpent || 0) / (task.timeEstimate || 1)) * 100))}%</span>
+                          <span>{Math.min(100, Math.round((((task.timeSpent || 0) + currentSessionTime) / (task.timeEstimate || 1)) * 100))}%</span>
                         </div>
-                        <div className="h-2 bg-muted rounded-full overflow-hidden">
+                        <div className="h-1.5 bg-muted rounded-full overflow-hidden">
                           <div
                             className="h-full bg-primary transition-all"
-                            style={{ width: `${Math.min(100, ((task.timeSpent || 0) / (task.timeEstimate || 1)) * 100)}%` }}
+                            style={{ width: `${Math.min(100, (((task.timeSpent || 0) + currentSessionTime) / (task.timeEstimate || 1)) * 100)}%` }}
                           />
                         </div>
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
 
                 <Separator />
@@ -485,8 +586,64 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                 value="activity"
                 className="flex-1 overflow-y-auto px-4 mt-2"
               >
-                <div className="text-center text-xs text-muted-foreground py-6">
-                  Activity log coming soon
+                <div className="space-y-3">
+                  <div className="flex gap-2">
+                    <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                      <User className="h-3 w-3 text-primary" />
+                    </div>
+                    <div className="flex-1 space-y-0.5">
+                      <p className="text-xs">
+                        <span className="font-medium">{task?.creator?.firstName || "User"}</span>
+                        {" "}created this task
+                      </p>
+                      <span className="text-xs text-muted-foreground">
+                        {task?.createdAt ? format(new Date(task.createdAt), "MMM d, h:mm a") : ""}
+                      </span>
+                    </div>
+                  </div>
+
+                  {task?.updatedAt && task.updatedAt !== task.createdAt && (
+                    <div className="flex gap-2">
+                      <div className="h-6 w-6 rounded-full bg-blue-500/10 flex items-center justify-center shrink-0">
+                        <Clock className="h-3 w-3 text-blue-500" />
+                      </div>
+                      <div className="flex-1 space-y-0.5">
+                        <p className="text-xs">Task was updated</p>
+                        <span className="text-xs text-muted-foreground">
+                          {format(new Date(task.updatedAt), "MMM d, h:mm a")}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {task?.comments && task.comments.length > 0 && (
+                    <div className="flex gap-2">
+                      <div className="h-6 w-6 rounded-full bg-green-500/10 flex items-center justify-center shrink-0">
+                        <Send className="h-3 w-3 text-green-500" />
+                      </div>
+                      <div className="flex-1 space-y-0.5">
+                        <p className="text-xs">
+                          {task.comments.length} comment{task.comments.length !== 1 ? "s" : ""} added
+                        </p>
+                        <span className="text-xs text-muted-foreground">
+                          Latest: {format(new Date(task.comments[task.comments.length - 1].createdAt!), "MMM d")}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {task?.status === "done" && (
+                    <div className="flex gap-2">
+                      <div className="h-6 w-6 rounded-full bg-green-500/10 flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="h-3 w-3 text-green-500" />
+                      </div>
+                      <div className="flex-1 space-y-0.5">
+                        <p className="text-xs font-medium text-green-600 dark:text-green-400">
+                          Task completed
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </TabsContent>
             </Tabs>
