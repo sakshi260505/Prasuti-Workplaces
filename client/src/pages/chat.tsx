@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { ChatSidebar } from "@/components/chat-sidebar";
 import { WorkspaceSectionSwitcher } from "@/components/workspace-section-switcher";
+import { CallDialog } from "@/components/call-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -25,6 +26,8 @@ export default function Chat() {
   const wsRef = useRef<WebSocket | null>(null);
 
   const [messageInput, setMessageInput] = useState("");
+  const [callDialogOpen, setCallDialogOpen] = useState(false);
+  const [callType, setCallType] = useState<"voice" | "video">("voice");
 
   const { data: workspace } = useQuery<{ id: string; name: string }>({
     queryKey: ["/api/workspaces/current"],
@@ -37,6 +40,11 @@ export default function Chat() {
 
   const { data: messages = [], isLoading: messagesLoading } = useQuery<ChatMessageWithUser[]>({
     queryKey: ["/api/chat/channels", channelId, "messages"],
+    enabled: !!channelId,
+  });
+
+  const { data: channelMembers = [] } = useQuery<User[]>({
+    queryKey: ["/api/chat/channels", channelId, "members"],
     enabled: !!channelId,
   });
 
@@ -96,6 +104,11 @@ export default function Chat() {
     e.preventDefault();
     if (!messageInput.trim()) return;
     sendMessageMutation.mutate(messageInput.trim());
+  };
+
+  const handleStartCall = (type: "voice" | "video") => {
+    setCallType(type);
+    setCallDialogOpen(true);
   };
 
   const getUserInitials = (user?: User) => {
@@ -197,10 +210,20 @@ export default function Chat() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button size="icon" variant="ghost" data-testid="button-voice-call">
+          <Button 
+            size="icon" 
+            variant="ghost" 
+            onClick={() => handleStartCall("voice")}
+            data-testid="button-voice-call"
+          >
             <Phone className="h-4 w-4" />
           </Button>
-          <Button size="icon" variant="ghost" data-testid="button-video-call">
+          <Button 
+            size="icon" 
+            variant="ghost" 
+            onClick={() => handleStartCall("video")}
+            data-testid="button-video-call"
+          >
             <Video className="h-4 w-4" />
           </Button>
           <Button size="icon" variant="ghost" data-testid="button-add-people">
@@ -230,6 +253,7 @@ export default function Chat() {
                 <button
                   key={action.title}
                   className="flex flex-col gap-2 p-4 rounded-lg border border-border hover-elevate text-left group"
+                  onClick={() => action.testId === "action-start-syncup" && handleStartCall("video")}
                   data-testid={action.testId}
                 >
                   <div className={`h-10 w-10 rounded-md flex items-center justify-center ${action.color}`}>
@@ -342,6 +366,13 @@ export default function Chat() {
     <div className="flex h-full w-full">
       <ChatSidebar />
       {chatContent}
+      <CallDialog
+        open={callDialogOpen}
+        onOpenChange={setCallDialogOpen}
+        callType={callType}
+        channelName={channel?.name || "Channel"}
+        members={channelMembers}
+      />
     </div>
   );
 }

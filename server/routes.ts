@@ -633,6 +633,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/chat/channels/:id/members", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      // Verify user is a member of the channel
+      const members = await storage.getChannelMembers(req.params.id);
+      const isMember = members.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // Fetch user details for each member
+      const usersPromises = members.map(member => storage.getUser(member.userId));
+      const users = await Promise.all(usersPromises);
+      
+      // Filter out any undefined users (in case user was deleted)
+      const validUsers = users.filter(user => user !== undefined);
+
+      res.json(validUsers);
+    } catch (error) {
+      console.error("Error fetching channel members:", error);
+      res.status(500).json({ message: "Failed to fetch channel members" });
+    }
+  });
+
   app.post("/api/chat/channels/:id/members", isAuthenticated, async (req: AuthRequest, res) => {
     try {
       const currentUserId = req.user?.claims?.sub;
