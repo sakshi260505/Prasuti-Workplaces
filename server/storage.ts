@@ -72,6 +72,7 @@ export interface IStorage {
   getCurrentWorkspace(userId: string): Promise<Workspace | undefined>;
   addWorkspaceMember(workspaceId: string, userId: string, role?: string): Promise<WorkspaceMember>;
   getWorkspaceMembers(workspaceId: string): Promise<WorkspaceMember[]>;
+  removeWorkspaceMember(workspaceId: string, memberId: string): Promise<void>;
 
   // Space operations
   createSpace(space: InsertSpace): Promise<Space>;
@@ -243,6 +244,10 @@ export class MemStorage implements IStorage {
   async getWorkspaceMembers(workspaceId: string): Promise<WorkspaceMember[]> {
     return Array.from(this.workspaceMembers.values())
       .filter(m => m.workspaceId === workspaceId);
+  }
+
+  async removeWorkspaceMember(workspaceId: string, memberId: string): Promise<void> {
+    this.workspaceMembers.delete(memberId);
   }
 
   async createSpace(spaceData: InsertSpace): Promise<Space> {
@@ -773,6 +778,12 @@ class DatabaseStorage implements IStorage {
       .select()
       .from(workspaceMembers)
       .where(eq(workspaceMembers.workspaceId, workspaceId));
+  }
+
+  async removeWorkspaceMember(workspaceId: string, memberId: string): Promise<void> {
+    await db
+      .delete(workspaceMembers)
+      .where(eq(workspaceMembers.id, memberId));
   }
 
   // Space operations

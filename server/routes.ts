@@ -100,6 +100,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/workspaces/:id/members", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const workspaceId = req.params.id;
+      const { userId, role = "member" } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ message: "userId is required" });
+      }
+
+      const member = await storage.addWorkspaceMember(workspaceId, userId, role);
+      res.json(member);
+    } catch (error: any) {
+      console.error("Error adding workspace member:", error);
+      res.status(400).json({ message: error.message || "Failed to add member" });
+    }
+  });
+
+  app.delete("/api/workspaces/:id/members/:memberId", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const { id: workspaceId, memberId } = req.params;
+      await storage.removeWorkspaceMember(workspaceId, memberId);
+      res.status(204).send();
+    } catch (error: any) {
+      console.error("Error removing workspace member:", error);
+      res.status(400).json({ message: error.message || "Failed to remove member" });
+    }
+  });
+
   app.get("/api/workspaces/:id/spaces", isAuthenticated, async (req: AuthRequest, res) => {
     try {
       const spaces = await storage.getWorkspaceSpaces(req.params.id);

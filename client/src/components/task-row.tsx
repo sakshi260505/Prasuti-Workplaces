@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PriorityBadge } from "./priority-badge";
 import { StatusBadge } from "./status-badge";
-import { ChevronRight, ChevronDown, MoreHorizontal, Calendar, MessageSquare } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { ChevronRight, ChevronDown, MoreHorizontal, Calendar, MessageSquare, Clock } from "lucide-react";
+import { cn, formatDuration } from "@/lib/utils";
 import { format } from "date-fns";
 import type { TaskWithDetails } from "@shared/schema";
 
@@ -87,6 +87,17 @@ export function TaskRow({ task, isSubtask = false, onTaskClick, onToggleComplete
                   {tagData.name}
                 </Badge>
               ))}
+            </div>
+          )}
+
+          {(task.timeEstimate || task.timeSpent) && (
+            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+              <Clock className="h-3.5 w-3.5" />
+              <span>
+                {task.timeSpent ? `${Math.floor((task.timeSpent || 0) / 60)}h` : ""}
+                {task.timeSpent && task.timeEstimate && "/"}
+                {task.timeEstimate ? `${Math.floor(task.timeEstimate / 60)}h` : ""}
+              </span>
             </div>
           )}
 

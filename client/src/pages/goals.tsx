@@ -176,7 +176,8 @@ export default function Goals() {
   };
 
   const getProgress = (goal: GoalWithDetails) => {
-    return Math.min(100, Math.round((goal.currentValue / goal.targetValue) * 100));
+    const current = goal.currentValue || 0;
+    return Math.min(100, Math.round((current / goal.targetValue) * 100));
   };
 
   const getStatusColor = (status: string) => {

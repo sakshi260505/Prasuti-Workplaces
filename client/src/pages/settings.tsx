@@ -9,11 +9,161 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { User, Bell, Palette, Globe } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { User, Bell, Palette, Globe, UserPlus, Trash2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/theme-toggle";
+import type { WorkspaceMember } from "@shared/schema";
+
+function MembersSection({ workspaceId }: { workspaceId: string }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [inviteEmail, setInviteEmail] = useState("");
+
+  const { data: members = [], isLoading } = useQuery<(WorkspaceMember & { user?: any })[]>({
+    queryKey: ["/api/workspaces", workspaceId, "members"],
+    enabled: !!workspaceId,
+  });
+
+  const inviteMutation = useMutation({
+    mutationFn: async (email: string) => {
+      return await apiRequest("POST", `/api/workspaces/${workspaceId}/members`, {
+        email,
+        role: "member",
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspaceId, "members"] });
+      setInviteEmail("");
+      toast({
+        title: "Success",
+        description: "Team member invited successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: async (memberId: string) => {
+      return await apiRequest("DELETE", `/api/workspaces/${workspaceId}/members/${memberId}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspaceId, "members"] });
+      toast({
+        title: "Success",
+        description: "Member removed from workspace",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleInvite = () => {
+    if (inviteEmail.trim() && inviteEmail.includes("@")) {
+      inviteMutation.mutate(inviteEmail);
+    }
+  };
+
+  const getRoleColor = (role: string) => {
+    switch (role) {
+      case "owner":
+        return "default";
+      case "admin":
+        return "secondary";
+      default:
+        return "outline";
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        <Input
+          placeholder="Email address"
+          value={inviteEmail}
+          onChange={(e) => setInviteEmail(e.target.value)}
+          className="h-8 text-sm flex-1"
+          data-testid="input-invite-email"
+        />
+        <Button
+          size="sm"
+          onClick={handleInvite}
+          disabled={inviteMutation.isPending || !inviteEmail.includes("@")}
+          data-testid="button-send-invite"
+        >
+          <UserPlus className="h-3 w-3 mr-1.5" />
+          Invite
+        </Button>
+      </div>
+
+      {isLoading ? (
+        <div className="text-xs text-muted-foreground">Loading members...</div>
+      ) : members.length > 0 ? (
+        <div className="space-y-1.5">
+          {members.map((member) => (
+            <div
+              key={member.id}
+              className="flex items-center justify-between p-2 rounded-md border border-border"
+              data-testid={`member-${member.id}`}
+            >
+              <div className="flex items-center gap-2 flex-1 min-w-0">
+                <Avatar className="h-7 w-7">
+                  <AvatarImage src={member.user?.profileImageUrl} />
+                  <AvatarFallback className="text-xs">
+                    {member.user?.email?.[0]?.toUpperCase() || "?"}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-medium truncate">
+                    {member.user?.firstName && member.user?.lastName
+                      ? `${member.user.firstName} ${member.user.lastName}`
+                      : member.user?.email || "Unknown"}
+                  </p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {member.user?.email}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant={getRoleColor(member.role)} className="text-xs">
+                  {member.role}
+                </Badge>
+                {member.role !== "owner" && (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-6 w-6"
+                    onClick={() => removeMutation.mutate(member.id)}
+                    data-testid={`button-remove-${member.id}`}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="text-xs text-muted-foreground text-center py-3">
+          No team members yet. Invite someone to collaborate!
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Settings() {
   const { user } = useAuth();
@@ -157,7 +307,7 @@ export default function Settings() {
                 <div className="space-y-4">
                   <div className="flex items-center gap-4">
                     <Avatar className="h-16 w-16">
-                      <AvatarImage src={user?.profileImageUrl} />
+                      <AvatarImage src={user?.profileImageUrl || undefined} />
                       <AvatarFallback>
                         {user?.firstName?.[0]}{user?.lastName?.[0]}
                       </AvatarFallback>
@@ -241,11 +391,9 @@ export default function Settings() {
                   <div className="space-y-2">
                     <h4 className="text-xs font-medium">Workspace Members</h4>
                     <p className="text-xs text-muted-foreground">
-                      Invite team members to collaborate on tasks and projects
+                      Team members who can access this workspace
                     </p>
-                    <Button variant="outline" size="sm" data-testid="button-invite-members">
-                      Invite Members
-                    </Button>
+                    {workspace && <MembersSection workspaceId={workspace.id} />}
                   </div>
                 </div>
               </Card>
