@@ -29,6 +29,7 @@ export function CreateTaskDialog({ open, onOpenChange, listId, parentTaskId }: C
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<"urgent" | "high" | "normal" | "low">("normal");
   const [dueDate, setDueDate] = useState<Date>();
+  const [timeEstimate, setTimeEstimate] = useState<string>("");
 
   const createTaskMutation = useMutation({
     mutationFn: async (data: InsertTask) => {
@@ -57,6 +58,7 @@ export function CreateTaskDialog({ open, onOpenChange, listId, parentTaskId }: C
     setDescription("");
     setPriority("normal");
     setDueDate(undefined);
+    setTimeEstimate("");
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -70,6 +72,7 @@ export function CreateTaskDialog({ open, onOpenChange, listId, parentTaskId }: C
       parentTaskId,
       priority,
       dueDate: dueDate?.toISOString(),
+      timeEstimate: timeEstimate ? parseInt(timeEstimate) : undefined,
       status: "todo",
     });
   };
@@ -123,31 +126,44 @@ export function CreateTaskDialog({ open, onOpenChange, listId, parentTaskId }: C
             </div>
 
             <div className="space-y-2">
-              <Label>Due Date</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn(
-                      "w-full justify-start text-left font-normal",
-                      !dueDate && "text-muted-foreground"
-                    )}
-                    data-testid="button-select-due-date"
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dueDate ? format(dueDate, "PPP") : "Pick a date"}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={dueDate}
-                    onSelect={setDueDate}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
+              <Label htmlFor="task-time-estimate">Time Estimate (min)</Label>
+              <Input
+                id="task-time-estimate"
+                type="number"
+                min="0"
+                placeholder="0"
+                value={timeEstimate}
+                onChange={(e) => setTimeEstimate(e.target.value)}
+                data-testid="input-time-estimate"
+              />
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Due Date</Label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(
+                    "w-full justify-start text-left font-normal",
+                    !dueDate && "text-muted-foreground"
+                  )}
+                  data-testid="button-select-due-date"
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {dueDate ? format(dueDate, "PPP") : "Pick a date"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={dueDate}
+                  onSelect={setDueDate}
+                  initialFocus
+                />
+              </PopoverContent>
+            </Popover>
           </div>
 
           <DialogFooter>

@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+import { formatDistanceToNow } from "date-fns";
 import {
   insertWorkspaceSchema,
   insertSpaceSchema,
@@ -177,8 +178,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/workspaces/:id/recent-activity", isAuthenticated, async (req: AuthRequest, res) => {
     try {
-      // Placeholder for recent activity
-      res.json([]);
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      // Get all tasks for the workspace to generate activity
+      const tasks = await storage.getUserTasks(userId, req.params.id);
+      
+      // Generate activity from tasks (sorted by creation/update time)
+      const activities = await Promise.all(
+        tasks
+          .sort((a, b) => {
+            const timeA = a.updatedAt ? new Date(a.updatedAt).getTime() : (a.createdAt ? new Date(a.createdAt).getTime() : 0);
+            const timeB = b.updatedAt ? new Date(b.updatedAt).getTime() : (b.createdAt ? new Date(b.createdAt).getTime() : 0);
+            return timeB - timeA; // Most recent first
+          })
+          .slice(0, 10)
+          .map(async (task) => {
+            const creator = await storage.getUser(task.creatorId);
+            const isRecent = task.updatedAt && task.createdAt && task.updatedAt !== task.createdAt;
+            const timestamp = task.updatedAt || task.createdAt;
+            
+            return {
+              id: task.id,
+              description: isRecent 
+                ? `${creator?.firstName || creator?.email || 'Someone'} updated "${task.name}"`
+                : `${creator?.firstName || creator?.email || 'Someone'} created "${task.name}"`,
+              time: timestamp ? formatDistanceToNow(new Date(timestamp)) + ' ago' : 'recently',
+              taskId: task.id,
+              userId: task.creatorId,
+              createdAt: timestamp,
+            };
+          })
+      );
+
+      res.json(activities);
     } catch (error) {
       console.error("Error fetching recent activity:", error);
       res.status(500).json({ message: "Failed to fetch recent activity" });

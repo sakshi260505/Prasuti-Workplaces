@@ -462,6 +462,30 @@ export const goalTasksRelations = relations(goalTasks, ({ one }) => ({
   }),
 }));
 
+// Activity log for tracking changes
+export const activityLog = pgTable("activity_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  workspaceId: varchar("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  action: varchar("action", { length: 100 }).notNull(), // created, updated, deleted, commented, etc.
+  entityType: varchar("entity_type", { length: 50 }).notNull(), // task, list, space, etc.
+  entityId: varchar("entity_id").notNull(),
+  entityName: text("entity_name"),
+  details: jsonb("details"), // additional context
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const activityLogRelations = relations(activityLog, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [activityLog.workspaceId],
+    references: [workspaces.id],
+  }),
+  user: one(users, {
+    fields: [activityLog.userId],
+    references: [users.id],
+  }),
+}));
+
 // Insert schemas
 export const upsertUserSchema = createInsertSchema(users).pick({
   id: true,
@@ -656,4 +680,20 @@ export type Goal = typeof goals.$inferSelect;
 export type GoalWithDetails = Goal & {
   owner: User;
   tasks?: Task[];
+};
+
+export const insertActivityLogSchema = createInsertSchema(activityLog).pick({
+  workspaceId: true,
+  action: true,
+  entityType: true,
+  entityId: true,
+  entityName: true,
+  details: true,
+});
+
+export type InsertActivityLog = z.infer<typeof insertActivityLogSchema>;
+export type ActivityLog = typeof activityLog.$inferSelect;
+
+export type ActivityLogWithUser = ActivityLog & {
+  user: User;
 };
