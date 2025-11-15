@@ -1,4 +1,4 @@
-# Prasuti Work - Testing Guide
+# Prasuti Workplaces - Testing Guide
 
 ## Application Status
 

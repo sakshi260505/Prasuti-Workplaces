@@ -1,4 +1,4 @@
-# Prasuti Work Design Guidelines
+# Prasuti Workplaces Design Guidelines
 
 ## Design Approach
 **Reference-Based Approach:** Direct inspiration from ClickUp's interface with focus on productivity, information density, and workspace efficiency. This is a utility-first application where functionality drives design decisions.

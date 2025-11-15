@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { ChatSidebar } from "@/components/chat-sidebar";
-import { SidebarProvider } from "@/components/ui/sidebar";
+import { WorkspaceSectionSwitcher } from "@/components/workspace-section-switcher";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -17,10 +17,6 @@ import { format, isToday, isYesterday } from "date-fns";
 import type { ChatChannelWithDetails, ChatMessageWithUser, User } from "@shared/schema";
 
 export default function Chat() {
-  const style = {
-    "--sidebar-width": "16rem",
-    "--sidebar-width-icon": "3rem",
-  };
   const params = useParams();
   const channelId = params.id as string;
   const { toast } = useToast();
@@ -164,7 +160,10 @@ export default function Chat() {
   ];
 
   const chatContent = !channelId ? (
-    <div className="flex flex-col h-screen">
+    <div className="flex flex-col h-full">
+      <div className="border-b bg-background px-6 py-3">
+        <WorkspaceSectionSwitcher />
+      </div>
       <div className="flex-1 flex items-center justify-center text-muted-foreground">
         <div className="text-center">
           <Hash className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
@@ -173,7 +172,10 @@ export default function Chat() {
       </div>
     </div>
   ) : (
-    <div className="flex flex-col h-screen">
+    <div className="flex flex-col h-full">
+      <div className="border-b bg-background px-6 py-3">
+        <WorkspaceSectionSwitcher />
+      </div>
       <header className="flex h-14 items-center justify-between gap-4 border-b border-border bg-background px-4">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
@@ -337,11 +339,9 @@ export default function Chat() {
   );
 
   return (
-    <SidebarProvider style={style as React.CSSProperties}>
-      <div className="flex h-screen w-full">
-        <ChatSidebar />
-        {chatContent}
-      </div>
-    </SidebarProvider>
+    <div className="flex h-full w-full">
+      <ChatSidebar />
+      {chatContent}
+    </div>
   );
 }

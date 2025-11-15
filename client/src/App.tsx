@@ -3,9 +3,10 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { SidebarProvider } from "@/components/ui/sidebar";
+import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { useAuth } from "@/hooks/useAuth";
+import { ThemeToggle } from "@/components/theme-toggle";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import Home from "@/pages/home";
@@ -61,12 +62,20 @@ function AppContent() {
   return (
     <TooltipProvider>
       {isAuthenticated ? (
-        <SidebarProvider style={style as React.CSSProperties}>
+        <SidebarProvider defaultOpen={true} style={style as React.CSSProperties}>
           <div className="flex h-screen w-full">
             <AppSidebar />
-            <div className="flex flex-col flex-1 min-w-0">
-              <Router />
-            </div>
+            <SidebarInset className="flex flex-col flex-1">
+              <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
+                <SidebarTrigger data-testid="button-sidebar-toggle" />
+                <div className="ml-auto">
+                  <ThemeToggle />
+                </div>
+              </header>
+              <div className="flex-1 overflow-hidden">
+                <Router />
+              </div>
+            </SidebarInset>
           </div>
         </SidebarProvider>
       ) : (

@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { WorkspaceSectionSwitcher } from "@/components/workspace-section-switcher";
 import { Inbox as InboxIcon, Calendar, Flag, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -110,8 +111,10 @@ export default function Inbox() {
   const completedTasks = myTasks.filter((t) => t.status === "done");
 
   return (
-    <div className="flex flex-col h-screen">
-      <TopBar breadcrumbs={[{ label: "Inbox" }]} />
+    <div className="flex flex-col h-full">
+      <div className="border-b bg-background px-6 py-3">
+        <WorkspaceSectionSwitcher />
+      </div>
 
       <div className="flex-1 overflow-y-auto p-6">
         <div className="max-w-5xl mx-auto space-y-6">

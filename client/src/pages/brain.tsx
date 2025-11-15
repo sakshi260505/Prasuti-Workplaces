@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
+import { WorkspaceSectionSwitcher } from "@/components/workspace-section-switcher";
 import { 
   Sparkles, 
   Send, 
@@ -44,12 +45,12 @@ const INTEGRATIONS = [
   { icon: ImageIcon, text: "Generate image", label: "New", category: "Integrations" },
   { icon: SiGooglecalendar, text: "Ask about my Google Calendar", label: "New", category: "Integrations" },
   { icon: SiNotion, text: "Ask about my Meeting notes", label: "New", category: "Integrations" },
-  { icon: Github, text: "Help using Prasuti Work", category: "Integrations" },
+  { icon: Github, text: "Help using Prasuti Workplaces", category: "Integrations" },
 ];
 
 const SEARCH_OPTIONS = [
   { icon: Search, text: "Deep Search", label: "New", category: "Search" },
-  { icon: Github, text: "Search Prasuti Work", category: "Search" },
+  { icon: Github, text: "Search Prasuti Workplaces", category: "Search" },
   { icon: Search, text: "Search the Web", category: "Search" },
 ];
 
@@ -213,17 +214,9 @@ export default function Brain() {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col">
-        <header className="h-14 border-b border-border flex items-center justify-between px-6">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-primary" />
-            <h1 className="font-semibold">Brain</h1>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="ghost" data-testid="button-brain-settings">
-              Settings
-            </Button>
-          </div>
-        </header>
+        <div className="border-b bg-background px-6 py-3">
+          <WorkspaceSectionSwitcher />
+        </div>
 
         <ScrollArea className="flex-1">
           <div className="max-w-3xl mx-auto p-6 space-y-6">

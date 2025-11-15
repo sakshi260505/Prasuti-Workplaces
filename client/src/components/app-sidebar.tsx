@@ -14,9 +14,12 @@ import {
   SidebarMenuSub,
   SidebarMenuSubItem,
   SidebarMenuSubButton,
+  SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   ChevronDown,
   ChevronRight,
@@ -48,6 +51,7 @@ interface SpaceWithDetails extends Space {
 
 export function AppSidebar() {
   const { user } = useAuth();
+  const { state } = useSidebar();
   const [location] = useLocation();
   const [expandedSpaces, setExpandedSpaces] = useState<Set<string>>(new Set());
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
@@ -99,15 +103,15 @@ export function AppSidebar() {
   };
 
   return (
-    <Sidebar>
+    <Sidebar collapsible="icon">
       <SidebarHeader className="border-b border-sidebar-border p-4">
         <div className="flex items-center justify-between gap-2">
           <Link href="/">
             <a className="flex items-center gap-2 hover-elevate rounded-md px-2 py-1.5" data-testid="link-home">
               <div className="h-6 w-6 rounded bg-primary flex items-center justify-center text-primary-foreground font-semibold text-sm">
-                W
+                P
               </div>
-              <span className="font-semibold text-sm truncate">
+              <span className="font-semibold text-sm truncate group-data-[collapsible=icon]:hidden">
                 {workspace?.name || "My Workspace"}
               </span>
             </a>
@@ -119,64 +123,104 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild data-active={location === "/"}>
-                <Link href="/">
-                  <a className="flex items-center gap-2" data-testid="link-dashboard">
-                    <Home className="h-4 w-4" />
-                    <span>Home</span>
-                  </a>
-                </Link>
-              </SidebarMenuButton>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <SidebarMenuButton asChild data-active={location === "/"}>
+                    <Link href="/">
+                      <a className="flex items-center gap-2" data-testid="link-dashboard">
+                        <Home className="h-4 w-4" />
+                        <span className="group-data-[collapsible=icon]:hidden">Home</span>
+                      </a>
+                    </Link>
+                  </SidebarMenuButton>
+                </TooltipTrigger>
+                <TooltipContent side="right">Home</TooltipContent>
+              </Tooltip>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild data-active={location === "/inbox"}>
-                <Link href="/inbox">
-                  <a className="flex items-center gap-2" data-testid="link-inbox">
-                    <Inbox className="h-4 w-4" />
-                    <span>Inbox</span>
-                  </a>
-                </Link>
-              </SidebarMenuButton>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <SidebarMenuButton asChild data-active={location === "/inbox"}>
+                    <Link href="/inbox">
+                      <a className="flex items-center gap-2" data-testid="link-inbox">
+                        <Inbox className="h-4 w-4" />
+                        <span className="group-data-[collapsible=icon]:hidden">Inbox</span>
+                      </a>
+                    </Link>
+                  </SidebarMenuButton>
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  Inbox
+                </TooltipContent>
+              </Tooltip>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild data-active={location.startsWith("/chat")}>
-                <Link href="/chat">
-                  <a className="flex items-center gap-2" data-testid="link-chat">
-                    <MessageSquare className="h-4 w-4" />
-                    <span>Chat</span>
-                  </a>
-                </Link>
-              </SidebarMenuButton>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <SidebarMenuButton asChild data-active={location.startsWith("/chat")}>
+                    <Link href="/chat">
+                      <a className="flex items-center gap-2" data-testid="link-chat">
+                        <MessageSquare className="h-4 w-4" />
+                        <span className="group-data-[collapsible=icon]:hidden">Chat</span>
+                      </a>
+                    </Link>
+                  </SidebarMenuButton>
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  Chat
+                </TooltipContent>
+              </Tooltip>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild data-active={location.startsWith("/brain")}>
-                <Link href="/brain">
-                  <a className="flex items-center gap-2" data-testid="link-brain">
-                    <Sparkles className="h-4 w-4" />
-                    <span>Brain</span>
-                  </a>
-                </Link>
-              </SidebarMenuButton>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <SidebarMenuButton asChild data-active={location.startsWith("/brain")}>
+                    <Link href="/brain">
+                      <a className="flex items-center gap-2" data-testid="link-brain">
+                        <Sparkles className="h-4 w-4" />
+                        <span className="group-data-[collapsible=icon]:hidden">Brain</span>
+                      </a>
+                    </Link>
+                  </SidebarMenuButton>
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  Brain
+                </TooltipContent>
+              </Tooltip>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild data-active={location === "/goals"}>
-                <Link href="/goals">
-                  <a className="flex items-center gap-2" data-testid="link-goals">
-                    <Target className="h-4 w-4" />
-                    <span>Goals</span>
-                  </a>
-                </Link>
-              </SidebarMenuButton>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <SidebarMenuButton asChild data-active={location === "/goals"}>
+                    <Link href="/goals">
+                      <a className="flex items-center gap-2" data-testid="link-goals">
+                        <Target className="h-4 w-4" />
+                        <span className="group-data-[collapsible=icon]:hidden">Goals</span>
+                      </a>
+                    </Link>
+                  </SidebarMenuButton>
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  Goals
+                </TooltipContent>
+              </Tooltip>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild data-active={location === "/settings"}>
-                <Link href="/settings">
-                  <a className="flex items-center gap-2" data-testid="link-settings">
-                    <Settings className="h-4 w-4" />
-                    <span>Settings</span>
-                  </a>
-                </Link>
-              </SidebarMenuButton>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <SidebarMenuButton asChild data-active={location === "/settings"}>
+                    <Link href="/settings">
+                      <a className="flex items-center gap-2" data-testid="link-settings">
+                        <Settings className="h-4 w-4" />
+                        <span className="group-data-[collapsible=icon]:hidden">Settings</span>
+                      </a>
+                    </Link>
+                  </SidebarMenuButton>
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  Settings
+                </TooltipContent>
+              </Tooltip>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
@@ -371,29 +415,38 @@ export function AppSidebar() {
       <SidebarFooter className="border-t border-sidebar-border p-2">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild>
-              <a
-                href="/api/logout"
-                className="flex items-center gap-2 w-full"
-                data-testid="button-logout"
-              >
-                <Avatar className="h-7 w-7">
-                  <AvatarImage src={user?.profileImageUrl || ""} />
-                  <AvatarFallback className="text-xs">{getUserInitials(user)}</AvatarFallback>
-                </Avatar>
-                <div className="flex flex-col flex-1 min-w-0">
-                  <span className="text-xs font-medium truncate">
-                    {user?.firstName || user?.lastName
-                      ? `${user.firstName || ""} ${user.lastName || ""}`.trim()
-                      : user?.email || "User"}
-                  </span>
-                </div>
-                <LogOut className="h-3 w-3 shrink-0" />
-              </a>
-            </SidebarMenuButton>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <SidebarMenuButton asChild>
+                  <a
+                    href="/api/logout"
+                    className="flex items-center gap-2 w-full"
+                    data-testid="button-logout"
+                  >
+                    <Avatar className="h-7 w-7">
+                      <AvatarImage src={user?.profileImageUrl || ""} />
+                      <AvatarFallback className="text-xs">{getUserInitials(user)}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex flex-col flex-1 min-w-0 group-data-[collapsible=icon]:hidden">
+                      <span className="text-xs font-medium truncate">
+                        {user?.firstName || user?.lastName
+                          ? `${user.firstName || ""} ${user.lastName || ""}`.trim()
+                          : user?.email || "User"}
+                      </span>
+                    </div>
+                    <LogOut className="h-3 w-3 shrink-0 group-data-[collapsible=icon]:hidden" />
+                  </a>
+                </SidebarMenuButton>
+              </TooltipTrigger>
+              <TooltipContent side="right">
+                Logout
+              </TooltipContent>
+            </Tooltip>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
+
+      <SidebarRail />
 
       {workspace && (
         <>
