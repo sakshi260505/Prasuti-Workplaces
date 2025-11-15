@@ -260,9 +260,9 @@ export class MemStorage implements IStorage {
       id,
       name: spaceData.name,
       workspaceId: spaceData.workspaceId,
-      color: spaceData.color ?? null,
-      isPrivate: spaceData.isPrivate ?? null,
-      isFavorite: spaceData.isFavorite ?? null,
+      color: spaceData.color ?? "#7B68EE",
+      isPrivate: spaceData.isPrivate ?? false,
+      isFavorite: spaceData.isFavorite ?? false,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -361,12 +361,12 @@ export class MemStorage implements IStorage {
       listId: taskData.listId,
       parentTaskId: taskData.parentTaskId ?? null,
       status: taskData.status ?? "todo",
-      priority: taskData.priority ?? null,
+      priority: taskData.priority ?? "normal",
       dueDate: taskData.dueDate ?? null,
       assigneeId: taskData.assigneeId ?? null,
-      position: taskData.position ?? null,
+      position: taskData.position ?? 0,
       timeEstimate: taskData.timeEstimate ?? null,
-      timeSpent: taskData.timeSpent ?? null,
+      timeSpent: taskData.timeSpent ?? 0,
       creatorId,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -533,8 +533,8 @@ export class MemStorage implements IStorage {
       name: channelData.name,
       description: channelData.description ?? null,
       workspaceId: channelData.workspaceId,
-      isPrivate: channelData.isPrivate ?? null,
-      isDirect: channelData.isDirect ?? null,
+      isPrivate: channelData.isPrivate ?? false,
+      isDirect: channelData.isDirect ?? false,
       createdBy,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -754,13 +754,21 @@ class DatabaseStorage implements IStorage {
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
+    const normalizedData = {
+      id: userData.id || generateId(),
+      email: userData.email ?? null,
+      firstName: userData.firstName ?? null,
+      lastName: userData.lastName ?? null,
+      profileImageUrl: userData.profileImageUrl ?? null,
+    };
+    
     const [user] = await db
       .insert(users)
-      .values(userData)
+      .values(normalizedData)
       .onConflictDoUpdate({
         target: users.id,
         set: {
-          ...userData,
+          ...normalizedData,
           updatedAt: new Date(),
         },
       })
@@ -826,7 +834,15 @@ class DatabaseStorage implements IStorage {
 
   // Space operations
   async createSpace(spaceData: InsertSpace): Promise<Space> {
-    const [space] = await db.insert(spaces).values(spaceData).returning();
+    const normalizedData: any = {
+      name: spaceData.name,
+      workspaceId: spaceData.workspaceId,
+    };
+    if (spaceData.color !== undefined) normalizedData.color = spaceData.color;
+    if (spaceData.isPrivate !== undefined) normalizedData.isPrivate = spaceData.isPrivate;
+    if (spaceData.isFavorite !== undefined) normalizedData.isFavorite = spaceData.isFavorite;
+    
+    const [space] = await db.insert(spaces).values(normalizedData).returning();
     return space;
   }
 
@@ -844,9 +860,17 @@ class DatabaseStorage implements IStorage {
   }
 
   async updateSpace(id: string, data: Partial<InsertSpace>): Promise<Space | undefined> {
+    const normalizedData: any = {
+      updatedAt: new Date(),
+    };
+    if (data.name !== undefined) normalizedData.name = data.name;
+    if (data.color !== undefined) normalizedData.color = data.color;
+    if (data.isPrivate !== undefined) normalizedData.isPrivate = data.isPrivate;
+    if (data.isFavorite !== undefined) normalizedData.isFavorite = data.isFavorite;
+    
     const [updated] = await db
       .update(spaces)
-      .set({ ...data, updatedAt: new Date() })
+      .set(normalizedData)
       .where(eq(spaces.id, id))
       .returning();
     return updated || undefined;
@@ -881,7 +905,12 @@ class DatabaseStorage implements IStorage {
 
   // List operations
   async createList(listData: InsertList): Promise<List> {
-    const [list] = await db.insert(lists).values(listData).returning();
+    const normalizedData = {
+      name: listData.name,
+      spaceId: listData.spaceId ?? null,
+      folderId: listData.folderId ?? null,
+    };
+    const [list] = await db.insert(lists).values(normalizedData).returning();
     return list;
   }
 
@@ -912,9 +941,24 @@ class DatabaseStorage implements IStorage {
 
   // Task operations
   async createTask(taskData: InsertTask, creatorId: string): Promise<Task> {
+    const normalizedData: any = {
+      name: taskData.name,
+      listId: taskData.listId,
+      creatorId,
+    };
+    if (taskData.description !== undefined) normalizedData.description = taskData.description;
+    if (taskData.parentTaskId !== undefined) normalizedData.parentTaskId = taskData.parentTaskId;
+    if (taskData.status !== undefined) normalizedData.status = taskData.status;
+    if (taskData.priority !== undefined) normalizedData.priority = taskData.priority;
+    if (taskData.dueDate !== undefined) normalizedData.dueDate = taskData.dueDate;
+    if (taskData.assigneeId !== undefined) normalizedData.assigneeId = taskData.assigneeId;
+    if (taskData.position !== undefined) normalizedData.position = taskData.position;
+    if (taskData.timeEstimate !== undefined) normalizedData.timeEstimate = taskData.timeEstimate;
+    if (taskData.timeSpent !== undefined) normalizedData.timeSpent = taskData.timeSpent;
+    
     const [task] = await db
       .insert(tasks)
-      .values({ ...taskData, creatorId })
+      .values(normalizedData)
       .returning();
     return task;
   }
@@ -957,9 +1001,22 @@ class DatabaseStorage implements IStorage {
   }
 
   async updateTask(id: string, data: UpdateTask): Promise<Task | undefined> {
+    const normalizedData: any = {
+      updatedAt: new Date(),
+    };
+    if (data.name !== undefined) normalizedData.name = data.name;
+    if (data.description !== undefined) normalizedData.description = data.description;
+    if (data.status !== undefined) normalizedData.status = data.status;
+    if (data.priority !== undefined) normalizedData.priority = data.priority;
+    if (data.dueDate !== undefined) normalizedData.dueDate = data.dueDate;
+    if (data.assigneeId !== undefined) normalizedData.assigneeId = data.assigneeId;
+    if (data.position !== undefined) normalizedData.position = data.position;
+    if (data.timeEstimate !== undefined) normalizedData.timeEstimate = data.timeEstimate;
+    if (data.timeSpent !== undefined) normalizedData.timeSpent = data.timeSpent;
+    
     const [updated] = await db
       .update(tasks)
-      .set({ ...data, updatedAt: new Date() })
+      .set(normalizedData)
       .where(eq(tasks.id, id))
       .returning();
     return updated || undefined;
@@ -995,7 +1052,13 @@ class DatabaseStorage implements IStorage {
 
   // Custom field operations
   async createCustomField(fieldData: InsertCustomField): Promise<CustomField> {
-    const [field] = await db.insert(customFields).values(fieldData).returning();
+    const normalizedData = {
+      name: fieldData.name,
+      type: fieldData.type,
+      listId: fieldData.listId,
+      options: fieldData.options ?? null,
+    };
+    const [field] = await db.insert(customFields).values(normalizedData).returning();
     return field;
   }
 
@@ -1020,16 +1083,25 @@ class DatabaseStorage implements IStorage {
       );
 
     if (existing.length > 0) {
-      // Update existing
+      // Update existing - only update value and updatedAt
+      const updateData: any = { updatedAt: new Date() };
+      if (valueData.value !== undefined) updateData.value = valueData.value;
+      
       const [updated] = await db
         .update(customFieldValues)
-        .set({ value: valueData.value, updatedAt: new Date() })
+        .set(updateData)
         .where(eq(customFieldValues.id, existing[0].id))
         .returning();
       return updated;
     } else {
-      // Insert new
-      const [created] = await db.insert(customFieldValues).values(valueData).returning();
+      // Insert new - let database handle timestamps
+      const insertData: any = {
+        taskId: valueData.taskId,
+        customFieldId: valueData.customFieldId,
+      };
+      if (valueData.value !== undefined) insertData.value = valueData.value;
+      
+      const [created] = await db.insert(customFieldValues).values(insertData).returning();
       return created;
     }
   }
@@ -1077,9 +1149,18 @@ class DatabaseStorage implements IStorage {
 
   // Chat channel operations
   async createChatChannel(channelData: InsertChatChannel, createdBy: string): Promise<ChatChannel> {
+    const normalizedData: any = {
+      name: channelData.name,
+      workspaceId: channelData.workspaceId,
+      createdBy,
+    };
+    if (channelData.description !== undefined) normalizedData.description = channelData.description;
+    if (channelData.isPrivate !== undefined) normalizedData.isPrivate = channelData.isPrivate;
+    if (channelData.isDirect !== undefined) normalizedData.isDirect = channelData.isDirect;
+    
     const [channel] = await db
       .insert(chatChannels)
-      .values({ ...channelData, createdBy })
+      .values(normalizedData)
       .returning();
     
     await this.addChannelMember(channel.id, createdBy);
@@ -1216,12 +1297,21 @@ class DatabaseStorage implements IStorage {
 
   // Goal operations
   async createGoal(goalData: InsertGoal, ownerId: string): Promise<Goal> {
+    const normalizedData: any = {
+      name: goalData.name,
+      workspaceId: goalData.workspaceId,
+      targetValue: goalData.targetValue,
+      ownerId,
+    };
+    if (goalData.description !== undefined) normalizedData.description = goalData.description;
+    if (goalData.currentValue !== undefined) normalizedData.currentValue = goalData.currentValue;
+    if (goalData.unit !== undefined) normalizedData.unit = goalData.unit;
+    if (goalData.dueDate !== undefined) normalizedData.dueDate = goalData.dueDate;
+    if (goalData.status !== undefined) normalizedData.status = goalData.status;
+    
     const [goal] = await db
       .insert(goals)
-      .values({
-        ...goalData,
-        ownerId,
-      })
+      .values(normalizedData)
       .returning();
     return goal;
   }
@@ -1240,12 +1330,20 @@ class DatabaseStorage implements IStorage {
   }
 
   async updateGoal(id: string, data: Partial<InsertGoal>): Promise<Goal | undefined> {
+    const normalizedData: any = {
+      updatedAt: new Date(),
+    };
+    if (data.name !== undefined) normalizedData.name = data.name;
+    if (data.description !== undefined) normalizedData.description = data.description;
+    if (data.targetValue !== undefined) normalizedData.targetValue = data.targetValue;
+    if (data.currentValue !== undefined) normalizedData.currentValue = data.currentValue;
+    if (data.unit !== undefined) normalizedData.unit = data.unit;
+    if (data.dueDate !== undefined) normalizedData.dueDate = data.dueDate;
+    if (data.status !== undefined) normalizedData.status = data.status;
+    
     const [goal] = await db
       .update(goals)
-      .set({
-        ...data,
-        updatedAt: new Date(),
-      })
+      .set(normalizedData)
       .where(eq(goals.id, id))
       .returning();
     return goal || undefined;
