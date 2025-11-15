@@ -37,12 +37,22 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
   const [cancelingDescriptionEdit, setCancelingDescriptionEdit] = useState(false);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [currentSessionTime, setCurrentSessionTime] = useState(0);
+  const [baseTimeSpent, setBaseTimeSpent] = useState(0); // Track persisted time locally
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const { data: task, isLoading } = useQuery<TaskWithDetails>({
     queryKey: ["/api/tasks", taskId || "no-task"],
     enabled: !!taskId && open,
   });
+
+  // Sync base time with task data (when task loads or timeSpent changes from backend)
+  useEffect(() => {
+    if (task && !isTimerRunning) {
+      // Only sync when timer is not actively running
+      // Preserve any paused leftover seconds by keeping currentSessionTime unchanged
+      setBaseTimeSpent(task.timeSpent || 0);
+    }
+  }, [task?.id, task?.timeSpent, isTimerRunning]);
 
   const updateTaskMutation = useMutation({
     mutationFn: async (data: { name?: string; description?: string; status?: string; priority?: string; dueDate?: Date | null; timeEstimate?: number | null; timeSpent?: number | null }) => {
@@ -154,18 +164,55 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
     return `${mins}m`;
   };
 
+  const formatTimeSeconds = (seconds: number) => {
+    const hours = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    if (hours > 0) {
+      return `${hours}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+    return `${mins}:${String(secs).padStart(2, '0')}`;
+  };
+
   const handleStartTimer = () => {
     setIsTimerRunning(true);
   };
 
   const handlePauseTimer = () => {
+    // Save accumulated time when pausing, preserving partial minutes
+    if (currentSessionTime > 0) {
+      const sessionMinutes = Math.floor(currentSessionTime / 60);
+      const remainingSeconds = currentSessionTime % 60;
+      if (sessionMinutes > 0) {
+        const newTimeSpent = baseTimeSpent + sessionMinutes;
+        updateTaskMutation.mutate(
+          { timeSpent: newTimeSpent },
+          {
+            onSuccess: () => {
+              setBaseTimeSpent(newTimeSpent); // Update local state immediately
+            },
+          }
+        );
+      }
+      // Keep remaining seconds for next session
+      setCurrentSessionTime(remainingSeconds);
+    }
     setIsTimerRunning(false);
   };
 
   const handleStopTimer = () => {
+    // Save accumulated time when stopping, including partial minutes (rounded)
     if (currentSessionTime > 0) {
-      const newTimeSpent = (task?.timeSpent || 0) + currentSessionTime;
-      updateTaskMutation.mutate({ timeSpent: newTimeSpent });
+      const sessionMinutes = Math.round(currentSessionTime / 60);
+      const newTimeSpent = baseTimeSpent + sessionMinutes;
+      updateTaskMutation.mutate(
+        { timeSpent: newTimeSpent },
+        {
+          onSuccess: () => {
+            setBaseTimeSpent(newTimeSpent); // Update local state immediately
+          },
+        }
+      );
     }
     setIsTimerRunning(false);
     setCurrentSessionTime(0);
@@ -175,7 +222,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
     if (isTimerRunning) {
       timerIntervalRef.current = setInterval(() => {
         setCurrentSessionTime((prev) => prev + 1);
-      }, 60000); // Increment every minute
+      }, 1000); // Increment every second for smooth display
     } else {
       if (timerIntervalRef.current) {
         clearInterval(timerIntervalRef.current);
@@ -192,9 +239,22 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
 
   useEffect(() => {
     if (!open) {
-      if (isTimerRunning) {
-        handleStopTimer();
+      // Save any accumulated time when panel closes
+      if (isTimerRunning || currentSessionTime > 0) {
+        const sessionMinutes = Math.round(currentSessionTime / 60);
+        if (sessionMinutes > 0) {
+          const newTimeSpent = baseTimeSpent + sessionMinutes;
+          updateTaskMutation.mutate(
+            { timeSpent: newTimeSpent },
+            {
+              onSuccess: () => {
+                setBaseTimeSpent(newTimeSpent); // Update local state
+              },
+            }
+          );
+        }
       }
+      setIsTimerRunning(false);
       setCurrentSessionTime(0);
     }
   }, [open]);
@@ -399,14 +459,14 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-muted-foreground">Logged</span>
                       <span className="text-xs font-medium">
-                        {formatTime((task.timeSpent || 0) + currentSessionTime)}
+                        {formatTime(baseTimeSpent + Math.floor(currentSessionTime / 60))}
                       </span>
                     </div>
 
                     {currentSessionTime > 0 && (
                       <div className="flex items-center justify-between text-blue-600 dark:text-blue-400">
                         <span className="text-xs">Session</span>
-                        <span className="text-xs font-medium">{formatTime(currentSessionTime)}</span>
+                        <span className="text-xs font-medium font-mono">{formatTimeSeconds(currentSessionTime)}</span>
                       </div>
                     )}
 
@@ -460,12 +520,12 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                       <div className="pt-1">
                         <div className="flex justify-between text-[10px] text-muted-foreground mb-0.5">
                           <span>Progress</span>
-                          <span>{Math.min(100, Math.round((((task.timeSpent || 0) + currentSessionTime) / (task.timeEstimate || 1)) * 100))}%</span>
+                          <span>{Math.min(100, Math.round(((baseTimeSpent + Math.floor(currentSessionTime / 60)) / (task.timeEstimate || 1)) * 100))}%</span>
                         </div>
                         <div className="h-1.5 bg-muted rounded-full overflow-hidden">
                           <div
                             className="h-full bg-primary transition-all"
-                            style={{ width: `${Math.min(100, (((task.timeSpent || 0) + currentSessionTime) / (task.timeEstimate || 1)) * 100)}%` }}
+                            style={{ width: `${Math.min(100, ((baseTimeSpent + Math.floor(currentSessionTime / 60)) / (task.timeEstimate || 1)) * 100)}%` }}
                           />
                         </div>
                       </div>
