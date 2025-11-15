@@ -1,21 +1,24 @@
 # Prasuti Workplaces - Task Management Application
 
 ## Overview
-A comprehensive task management application inspired by ClickUp, featuring workspaces, spaces, lists, tasks with multiple views (list, board, calendar), real-time updates via WebSocket, and Replit Auth authentication.
+A comprehensive task management application inspired by ClickUp, featuring workspaces, spaces, lists, tasks with multiple views (list, board, calendar), real-time updates via WebSocket, instant messaging chat functionality for team collaboration, and Replit Auth authentication.
 
 ## Current Status
 
 ### Completed
-- ✅ Complete database schema designed (users, workspaces, spaces, folders, lists, tasks, tags, custom fields, comments, dependencies)
+- ✅ Complete database schema designed (users, workspaces, spaces, folders, lists, tasks, tags, custom fields, comments, dependencies, chat channels, chat messages)
 - ✅ Sessions table and auth-ready users table for Replit Auth
 - ✅ Full backend API implementation with Express routes
-- ✅ WebSocket support for real-time task updates
-- ✅ Complete frontend pages (Landing, Home, List View, Space View)
+- ✅ WebSocket support for real-time task updates and chat messages
+- ✅ Complete frontend pages (Landing, Home, List View, Space View, Chat)
 - ✅ React components for task management (task rows, board view, calendar view, detail panel)
+- ✅ Chat feature with channels, direct messages, and real-time messaging
 - ✅ In-memory storage fallback (MemStorage) for testing without database
 - ✅ DatabaseStorage implementation ready for PostgreSQL
 - ✅ Replit Auth integration fully configured
 - ✅ Client-side auth utilities (useAuth hook, error handling)
+- ✅ TypeScript LSP errors resolved with proper optional vs null property handling
+- ✅ Unified storage defaults across MemStorage and DatabaseStorage
 
 ### Pending
 - ⏳ PostgreSQL database connection (DATABASE_URL environment variable needs configuration)
@@ -69,6 +72,8 @@ Located in `shared/schema.ts` with the following hierarchy:
 - **Lists**: Collections of tasks
 - **Tasks**: Main actionable items with status, priority, due dates, assignees
 - **Tags, Custom Fields, Comments, Dependencies**: Additional task metadata
+- **Chat Channels**: Public, private, and direct message channels within workspaces
+- **Chat Messages**: Real-time instant messages within channels
 
 ### Backend (server/)
 - `db.ts`: Database connection with fallback to MemStorage
@@ -87,14 +92,39 @@ Located in `shared/schema.ts` with the following hierarchy:
 2. **Hierarchical Organization**: Spaces → Folders → Lists → Tasks
 3. **Task Management**: Full CRUD operations with status, priority, assignments
 4. **Multiple Views**: List, Board (Kanban), and Calendar views
-5. **Real-time Updates**: WebSocket broadcasting for collaborative editing
-6. **Comments & Discussion**: Threaded comments on tasks
-7. **Custom Fields**: Extensible task metadata
-8. **Tags**: Categorize tasks across lists
-9. **Dependencies**: Task relationship tracking
-10. **Subtasks**: Nested task hierarchy
+5. **Real-time Updates**: WebSocket broadcasting for collaborative editing and chat
+6. **Team Chat**: Instant messaging with public, private, and direct message channels
+7. **Comments & Discussion**: Threaded comments on tasks
+8. **Custom Fields**: Extensible task metadata
+9. **Tags**: Categorize tasks across lists
+10. **Dependencies**: Task relationship tracking
+11. **Subtasks**: Nested task hierarchy
+
+## Storage Implementation Details
+
+### Schema Defaults
+Both MemStorage and DatabaseStorage use identical defaults to ensure consistent behavior:
+- `color`: `"#7B68EE"` (Medium Purple)
+- `isPrivate`, `isFavorite`, `isDirect`: `false`
+- `priority`: `"normal"`
+- `status`: `"todo"` (tasks) or `"active"` (goals)
+- `position`, `timeSpent`, `currentValue`: `0`
+
+### Database Operations
+- **DatabaseStorage**: Only includes explicitly provided fields in insert/update operations, allowing database defaults to handle missing fields
+- **MemStorage**: Applies schema defaults directly in memory for fields not provided
+- **Nullable Fields**: Fields like `description`, `parentTaskId`, `assigneeId` are set to `null` when not provided
+- **Timestamp Management**: Database-managed timestamps (`createdAt`, `updatedAt`) are preserved in update operations
 
 ## Recent Changes
+
+### 2024-11-15 (Session 3)
+- ✅ Implemented complete chat feature with database schema, API routes, and UI
+- ✅ Added WebSocket support for real-time chat messaging
+- ✅ Fixed TypeScript LSP errors in server/storage.ts
+- ✅ Resolved optional vs null property handling across both storage backends
+- ✅ Unified schema defaults between MemStorage and DatabaseStorage
+- ✅ Ensured both storage implementations behave identically for reliable data handling
 
 ### 2024-11-14 (Session 2)
 - ✅ Integrated Replit Auth with full OpenID Connect support
