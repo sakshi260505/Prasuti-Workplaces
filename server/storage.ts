@@ -48,6 +48,10 @@ import {
   type InsertBrainConversation,
   type BrainMessage,
   type InsertBrainMessage,
+  goals,
+  goalTasks,
+  type Goal,
+  type InsertGoal,
 } from "@shared/schema";
 import { db, hasDatabaseUrl } from "./db";
 import { eq, and, desc, asc, inArray } from "drizzle-orm";
@@ -141,6 +145,16 @@ export interface IStorage {
   createBrainMessage(message: InsertBrainMessage): Promise<BrainMessage>;
   getConversationMessages(conversationId: string): Promise<BrainMessage[]>;
   deleteBrainMessage(id: string): Promise<void>;
+
+  // Goal operations
+  createGoal(goal: InsertGoal, ownerId: string): Promise<Goal>;
+  getGoal(id: string): Promise<Goal | undefined>;
+  getWorkspaceGoals(workspaceId: string): Promise<Goal[]>;
+  updateGoal(id: string, data: Partial<InsertGoal>): Promise<Goal | undefined>;
+  deleteGoal(id: string): Promise<void>;
+  addGoalTask(goalId: string, taskId: string): Promise<void>;
+  removeGoalTask(goalId: string, taskId: string): Promise<void>;
+  getGoalTasks(goalId: string): Promise<string[]>;
 }
 
 // In-memory storage implementation for when DATABASE_URL is not configured
@@ -163,6 +177,8 @@ export class MemStorage implements IStorage {
   private chatMessages: Map<string, ChatMessage> = new Map();
   private brainConversations: Map<string, BrainConversation> = new Map();
   private brainMessages: Map<string, BrainMessage> = new Map();
+  private goals: Map<string, Goal> = new Map();
+  private goalTasks: Map<string, { id: string; goalId: string; taskId: string }> = new Map();
 
   async getUser(id: string): Promise<User | undefined> {
     return this.users.get(id);
@@ -619,6 +635,71 @@ export class MemStorage implements IStorage {
 
   async deleteBrainMessage(id: string): Promise<void> {
     this.brainMessages.delete(id);
+  }
+
+  // Goal operations
+  async createGoal(goalData: InsertGoal, ownerId: string): Promise<Goal> {
+    const id = generateId();
+    const goal: Goal = {
+      id,
+      ...goalData,
+      ownerId,
+      status: goalData.status || "active",
+      currentValue: goalData.currentValue || 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.goals.set(id, goal);
+    return goal;
+  }
+
+  async getGoal(id: string): Promise<Goal | undefined> {
+    return this.goals.get(id);
+  }
+
+  async getWorkspaceGoals(workspaceId: string): Promise<Goal[]> {
+    return Array.from(this.goals.values())
+      .filter((g) => g.workspaceId === workspaceId)
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+
+  async updateGoal(id: string, data: Partial<InsertGoal>): Promise<Goal | undefined> {
+    const goal = this.goals.get(id);
+    if (!goal) return undefined;
+    const updated: Goal = {
+      ...goal,
+      ...data,
+      updatedAt: new Date(),
+    };
+    this.goals.set(id, updated);
+    return updated;
+  }
+
+  async deleteGoal(id: string): Promise<void> {
+    this.goals.delete(id);
+    Array.from(this.goalTasks.entries())
+      .filter(([_, gt]) => gt.goalId === id)
+      .forEach(([gtId]) => this.goalTasks.delete(gtId));
+  }
+
+  async addGoalTask(goalId: string, taskId: string): Promise<void> {
+    const id = generateId();
+    this.goalTasks.set(id, { id, goalId, taskId });
+  }
+
+  async removeGoalTask(goalId: string, taskId: string): Promise<void> {
+    const entry = Array.from(this.goalTasks.entries()).find(
+      ([_, gt]) => gt.goalId === goalId && gt.taskId === taskId
+    );
+    if (entry) {
+      this.goalTasks.delete(entry[0]);
+    }
+  }
+
+  async getGoalTasks(goalId: string): Promise<string[]> {
+    return Array.from(this.goalTasks.values())
+      .filter((gt) => gt.goalId === goalId)
+      .map((gt) => gt.taskId);
   }
 }
 
@@ -1082,6 +1163,65 @@ class DatabaseStorage implements IStorage {
 
   async deleteBrainMessage(id: string): Promise<void> {
     await db.delete(brainMessages).where(eq(brainMessages.id, id));
+  }
+
+  // Goal operations
+  async createGoal(goalData: InsertGoal, ownerId: string): Promise<Goal> {
+    const [goal] = await db
+      .insert(goals)
+      .values({
+        ...goalData,
+        ownerId,
+      })
+      .returning();
+    return goal;
+  }
+
+  async getGoal(id: string): Promise<Goal | undefined> {
+    const [goal] = await db.select().from(goals).where(eq(goals.id, id));
+    return goal || undefined;
+  }
+
+  async getWorkspaceGoals(workspaceId: string): Promise<Goal[]> {
+    return await db
+      .select()
+      .from(goals)
+      .where(eq(goals.workspaceId, workspaceId))
+      .orderBy(desc(goals.createdAt));
+  }
+
+  async updateGoal(id: string, data: Partial<InsertGoal>): Promise<Goal | undefined> {
+    const [goal] = await db
+      .update(goals)
+      .set({
+        ...data,
+        updatedAt: new Date(),
+      })
+      .where(eq(goals.id, id))
+      .returning();
+    return goal || undefined;
+  }
+
+  async deleteGoal(id: string): Promise<void> {
+    await db.delete(goals).where(eq(goals.id, id));
+  }
+
+  async addGoalTask(goalId: string, taskId: string): Promise<void> {
+    await db.insert(goalTasks).values({ goalId, taskId });
+  }
+
+  async removeGoalTask(goalId: string, taskId: string): Promise<void> {
+    await db
+      .delete(goalTasks)
+      .where(and(eq(goalTasks.goalId, goalId), eq(goalTasks.taskId, taskId)));
+  }
+
+  async getGoalTasks(goalId: string): Promise<string[]> {
+    const tasks = await db
+      .select()
+      .from(goalTasks)
+      .where(eq(goalTasks.goalId, goalId));
+    return tasks.map((t) => t.taskId);
   }
 }
 

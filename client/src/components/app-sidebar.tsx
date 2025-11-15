@@ -31,6 +31,7 @@ import {
   LogOut,
   MessageSquare,
   Sparkles,
+  Target,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
@@ -153,6 +154,16 @@ export function AppSidebar() {
                   <a className="flex items-center gap-2" data-testid="link-brain">
                     <Sparkles className="h-4 w-4" />
                     <span>Brain</span>
+                  </a>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild data-active={location === "/goals"}>
+                <Link href="/goals">
+                  <a className="flex items-center gap-2" data-testid="link-goals">
+                    <Target className="h-4 w-4" />
+                    <span>Goals</span>
                   </a>
                 </Link>
               </SidebarMenuButton>

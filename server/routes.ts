@@ -18,6 +18,7 @@ import {
   insertChatMessageSchema,
   insertBrainConversationSchema,
   insertBrainMessageSchema,
+  insertGoalSchema,
 } from "@shared/schema";
 
 interface AuthRequest extends Request {
@@ -796,6 +797,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error creating brain message:", error);
       res.status(400).json({ message: error.message || "Failed to create message" });
+    }
+  });
+
+  // Goal routes
+  app.post("/api/goals", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const data = insertGoalSchema.parse(req.body);
+      const goal = await storage.createGoal(data, userId);
+      res.json(goal);
+    } catch (error: any) {
+      console.error("Error creating goal:", error);
+      res.status(400).json({ message: error.message || "Failed to create goal" });
+    }
+  });
+
+  app.get("/api/workspaces/:workspaceId/goals", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const goals = await storage.getWorkspaceGoals(req.params.workspaceId);
+      res.json(goals);
+    } catch (error) {
+      console.error("Error fetching goals:", error);
+      res.status(500).json({ message: "Failed to fetch goals" });
+    }
+  });
+
+  app.get("/api/goals/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const goal = await storage.getGoal(req.params.id);
+      if (!goal) {
+        return res.status(404).json({ message: "Goal not found" });
+      }
+      res.json(goal);
+    } catch (error) {
+      console.error("Error fetching goal:", error);
+      res.status(500).json({ message: "Failed to fetch goal" });
+    }
+  });
+
+  app.patch("/api/goals/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const goal = await storage.updateGoal(req.params.id, req.body);
+      if (!goal) {
+        return res.status(404).json({ message: "Goal not found" });
+      }
+      res.json(goal);
+    } catch (error: any) {
+      console.error("Error updating goal:", error);
+      res.status(400).json({ message: error.message || "Failed to update goal" });
+    }
+  });
+
+  app.delete("/api/goals/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      await storage.deleteGoal(req.params.id);
+      res.json({ message: "Goal deleted" });
+    } catch (error) {
+      console.error("Error deleting goal:", error);
+      res.status(500).json({ message: "Failed to delete goal" });
     }
   });
 

@@ -15,6 +15,7 @@ import SpaceView from "@/pages/space-view";
 import Chat from "@/pages/chat";
 import Brain from "@/pages/brain";
 import Settings from "@/pages/settings";
+import Goals from "@/pages/goals";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -37,6 +38,7 @@ function Router() {
           <Route path="/inbox" component={Inbox} />
           <Route path="/chat/:id?" component={Chat} />
           <Route path="/brain/:id?" component={Brain} />
+          <Route path="/goals" component={Goals} />
           <Route path="/list/:id" component={ListView} />
           <Route path="/space/:id" component={SpaceView} />
           <Route path="/settings" component={Settings} />
