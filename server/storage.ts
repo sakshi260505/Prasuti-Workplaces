@@ -186,10 +186,14 @@ export class MemStorage implements IStorage {
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
-    const existing = this.users.get(userData.id);
+    const userId = userData.id || generateId();
+    const existing = this.users.get(userId);
     const user: User = {
-      ...existing,
-      ...userData,
+      id: userId,
+      email: userData.email ?? null,
+      firstName: userData.firstName ?? null,
+      lastName: userData.lastName ?? null,
+      profileImageUrl: userData.profileImageUrl ?? null,
       createdAt: existing?.createdAt || new Date(),
       updatedAt: new Date(),
     };
@@ -254,7 +258,11 @@ export class MemStorage implements IStorage {
     const id = generateId();
     const space: Space = {
       id,
-      ...spaceData,
+      name: spaceData.name,
+      workspaceId: spaceData.workspaceId,
+      color: spaceData.color ?? null,
+      isPrivate: spaceData.isPrivate ?? null,
+      isFavorite: spaceData.isFavorite ?? null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -314,7 +322,9 @@ export class MemStorage implements IStorage {
     const id = generateId();
     const list: List = {
       id,
-      ...listData,
+      name: listData.name,
+      spaceId: listData.spaceId ?? null,
+      folderId: listData.folderId ?? null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -346,7 +356,17 @@ export class MemStorage implements IStorage {
     const id = generateId();
     const task: Task = {
       id,
-      ...taskData,
+      name: taskData.name,
+      description: taskData.description ?? null,
+      listId: taskData.listId,
+      parentTaskId: taskData.parentTaskId ?? null,
+      status: taskData.status ?? "todo",
+      priority: taskData.priority ?? null,
+      dueDate: taskData.dueDate ?? null,
+      assigneeId: taskData.assigneeId ?? null,
+      position: taskData.position ?? null,
+      timeEstimate: taskData.timeEstimate ?? null,
+      timeSpent: taskData.timeSpent ?? null,
       creatorId,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -423,7 +443,10 @@ export class MemStorage implements IStorage {
     const id = generateId();
     const field: CustomField = {
       id,
-      ...fieldData,
+      name: fieldData.name,
+      type: fieldData.type,
+      listId: fieldData.listId,
+      options: fieldData.options ?? null,
       createdAt: new Date(),
     };
     this.customFields.set(id, field);
@@ -441,14 +464,20 @@ export class MemStorage implements IStorage {
       .find(v => v.taskId === valueData.taskId && v.customFieldId === valueData.customFieldId);
     
     if (existing) {
-      const updated = { ...existing, value: valueData.value, updatedAt: new Date() };
+      const updated: CustomFieldValue = { 
+        ...existing, 
+        value: valueData.value ?? null, 
+        updatedAt: new Date() 
+      };
       this.customFieldValues.set(existing.id, updated);
       return updated;
     } else {
       const id = generateId();
       const created: CustomFieldValue = {
         id,
-        ...valueData,
+        taskId: valueData.taskId,
+        customFieldId: valueData.customFieldId,
+        value: valueData.value ?? null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -501,7 +530,11 @@ export class MemStorage implements IStorage {
     const id = generateId();
     const channel: ChatChannel = {
       id,
-      ...channelData,
+      name: channelData.name,
+      description: channelData.description ?? null,
+      workspaceId: channelData.workspaceId,
+      isPrivate: channelData.isPrivate ?? null,
+      isDirect: channelData.isDirect ?? null,
       createdBy,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -647,10 +680,15 @@ export class MemStorage implements IStorage {
     const id = generateId();
     const goal: Goal = {
       id,
-      ...goalData,
+      name: goalData.name,
+      description: goalData.description ?? null,
+      workspaceId: goalData.workspaceId,
+      targetValue: goalData.targetValue,
+      currentValue: goalData.currentValue ?? 0,
+      unit: goalData.unit ?? null,
+      dueDate: goalData.dueDate ?? null,
+      status: goalData.status ?? "active",
       ownerId,
-      status: goalData.status || "active",
-      currentValue: goalData.currentValue || 0,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
