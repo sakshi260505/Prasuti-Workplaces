@@ -33,8 +33,8 @@ export function TaskRow({ task, isSubtask = false, onTaskClick, onToggleComplete
     <>
       <div
         className={cn(
-          "group flex items-center gap-2 px-4 py-2.5 border-b border-border hover-elevate rounded-none",
-          isSubtask && "pl-12 bg-muted/30"
+          "group flex items-center gap-2 px-3 py-2 border-b border-border hover-elevate rounded-none",
+          isSubtask && "pl-10 bg-muted/30"
         )}
       >
         <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -42,14 +42,13 @@ export function TaskRow({ task, isSubtask = false, onTaskClick, onToggleComplete
             <Button
               size="icon"
               variant="ghost"
-              className="h-5 w-5 shrink-0"
               onClick={() => setExpanded(!expanded)}
               data-testid={`button-expand-task-${task.id}`}
             >
               {expanded ? (
-                <ChevronDown className="h-3 w-3" />
+                <ChevronDown className="h-3.5 w-3.5" />
               ) : (
-                <ChevronRight className="h-3 w-3" />
+                <ChevronRight className="h-3.5 w-3.5" />
               )}
             </Button>
           )}
@@ -93,7 +92,7 @@ export function TaskRow({ task, isSubtask = false, onTaskClick, onToggleComplete
 
           {task.dueDate && (
             <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Calendar className="h-3 w-3" />
+              <Calendar className="h-3.5 w-3.5" />
               <span>{format(new Date(task.dueDate), "MMM d")}</span>
             </div>
           )}
@@ -115,7 +114,7 @@ export function TaskRow({ task, isSubtask = false, onTaskClick, onToggleComplete
 
           {task.comments && task.comments.length > 0 && (
             <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <MessageSquare className="h-3 w-3" />
+              <MessageSquare className="h-3.5 w-3.5" />
               <span>{task.comments.length}</span>
             </div>
           )}
@@ -123,10 +122,10 @@ export function TaskRow({ task, isSubtask = false, onTaskClick, onToggleComplete
           <Button
             size="icon"
             variant="ghost"
-            className="h-6 w-6 opacity-0 group-hover:opacity-100"
+            className="opacity-0 group-hover:opacity-100"
             data-testid={`button-task-menu-${task.id}`}
           >
-            <MoreHorizontal className="h-3 w-3" />
+            <MoreHorizontal className="h-4 w-4" />
           </Button>
         </div>
       </div>

@@ -156,7 +156,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
           </div>
         ) : task ? (
           <>
-            <SheetHeader className="px-6 py-4 border-b space-y-3">
+            <SheetHeader className="px-4 py-3 border-b space-y-2">
               <div className="flex items-start justify-between gap-2">
                 {editingName ? (
                   <Input
@@ -179,7 +179,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                   />
                 ) : (
                   <SheetTitle
-                    className="text-base font-semibold flex-1 cursor-pointer hover-elevate rounded px-2 py-1"
+                    className="text-sm font-semibold flex-1 cursor-pointer hover-elevate rounded px-1.5 py-0.5"
                     onClick={handleStartEditName}
                     data-testid="text-task-name"
                   >
@@ -187,12 +187,12 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                   </SheetTitle>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <Select
                   value={task.status}
                   onValueChange={(value) => updateTaskMutation.mutate({ status: value })}
                 >
-                  <SelectTrigger className="h-7 w-auto" data-testid="select-status">
+                  <SelectTrigger className="w-auto" data-testid="select-status">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -206,7 +206,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                   value={task.priority || "normal"}
                   onValueChange={(value) => updateTaskMutation.mutate({ priority: value })}
                 >
-                  <SelectTrigger className="h-7 w-auto" data-testid="select-priority">
+                  <SelectTrigger className="w-auto" data-testid="select-priority">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -220,14 +220,14 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
             </SheetHeader>
 
             <Tabs defaultValue="overview" className="flex-1 flex flex-col overflow-hidden">
-              <TabsList className="mx-6 mt-4 grid w-auto grid-cols-3">
+              <TabsList className="mx-4 mt-2 grid w-auto grid-cols-3">
                 <TabsTrigger value="overview" data-testid="tab-overview">
                   Overview
                 </TabsTrigger>
                 <TabsTrigger value="comments" data-testid="tab-comments">
                   Comments
                   {task.comments && task.comments.length > 0 && (
-                    <Badge variant="secondary" className="ml-1.5 text-xs">
+                    <Badge variant="secondary" className="ml-1.5">
                       {task.comments.length}
                     </Badge>
                   )}
@@ -239,46 +239,45 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
 
               <TabsContent
                 value="overview"
-                className="flex-1 overflow-y-auto px-6 mt-4 space-y-4"
+                className="flex-1 overflow-y-auto px-4 mt-2 space-y-3"
               >
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 text-sm">
-                    <User className="h-4 w-4 text-muted-foreground" />
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-xs">
+                    <User className="h-3.5 w-3.5 text-muted-foreground" />
                     <span className="text-muted-foreground">Assignee</span>
                     {task.assignee ? (
-                      <div className="flex items-center gap-2 ml-auto">
-                        <Avatar className="h-6 w-6">
+                      <div className="flex items-center gap-1.5 ml-auto">
+                        <Avatar className="h-5 w-5">
                           <AvatarImage src={task.assignee.profileImageUrl || ""} />
                           <AvatarFallback className="text-xs">
                             {getUserInitials(task.assignee)}
                           </AvatarFallback>
                         </Avatar>
-                        <span className="text-sm">
+                        <span className="text-xs">
                           {task.assignee.firstName || task.assignee.lastName
                             ? `${task.assignee.firstName || ""} ${task.assignee.lastName || ""}`.trim()
                             : task.assignee.email}
                         </span>
                       </div>
                     ) : (
-                      <Button variant="ghost" size="sm" className="ml-auto">
+                      <Button variant="ghost" className="ml-auto">
                         Assign
                       </Button>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 text-sm">
-                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                  <div className="flex items-center gap-2 text-xs">
+                    <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
                     <span className="text-muted-foreground">Due Date</span>
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button
                           variant="ghost"
-                          size="sm"
-                          className="ml-auto h-8 gap-2"
+                          className="ml-auto gap-1.5"
                           data-testid="button-due-date"
                         >
                           <CalendarIcon className="h-3.5 w-3.5" />
-                          {task.dueDate ? format(new Date(task.dueDate), "PPP") : "Set date"}
+                          {task.dueDate ? format(new Date(task.dueDate), "MMM d") : "Set date"}
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-auto p-0" align="end">
@@ -295,15 +294,14 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                   </div>
 
                   {task.tags && task.tags.length > 0 && (
-                    <div className="flex items-start gap-2 text-sm">
-                      <Tag className="h-4 w-4 text-muted-foreground mt-0.5" />
+                    <div className="flex items-start gap-2 text-xs">
+                      <Tag className="h-3.5 w-3.5 text-muted-foreground mt-0.5" />
                       <span className="text-muted-foreground">Tags</span>
                       <div className="flex flex-wrap gap-1 ml-auto">
                         {task.tags.map((tagData: any) => (
                           <Badge
                             key={tagData.tagId}
                             variant="secondary"
-                            className="text-xs"
                           >
                             {tagData.name}
                           </Badge>
@@ -315,9 +313,9 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
 
                 <Separator />
 
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 text-sm">
-                    <Clock className="h-4 w-4 text-muted-foreground" />
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-xs">
+                    <Clock className="h-3.5 w-3.5 text-muted-foreground" />
                     <span className="text-muted-foreground">Time Estimate</span>
                     <div className="ml-auto flex items-center gap-1">
                       <Input
@@ -329,15 +327,15 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                           const value = e.target.value ? parseInt(e.target.value) : null;
                           updateTaskMutation.mutate({ timeEstimate: value });
                         }}
-                        className="h-7 w-16 text-center"
+                        className="w-16 text-center"
                         data-testid="input-time-estimate"
                       />
                       <span className="text-xs text-muted-foreground">min</span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 text-sm">
-                    <Clock className="h-4 w-4 text-muted-foreground" />
+                  <div className="flex items-center gap-2 text-xs">
+                    <Clock className="h-3.5 w-3.5 text-muted-foreground" />
                     <span className="text-muted-foreground">Time Spent</span>
                     <div className="ml-auto flex items-center gap-1">
                       <Input
@@ -349,7 +347,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                           const value = e.target.value ? parseInt(e.target.value) : null;
                           updateTaskMutation.mutate({ timeSpent: value });
                         }}
-                        className="h-7 w-16 text-center"
+                        className="w-16 text-center"
                         data-testid="input-time-spent"
                       />
                       <span className="text-xs text-muted-foreground">min</span>
@@ -357,7 +355,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                   </div>
 
                   {task.timeEstimate && task.timeEstimate > 0 && (
-                    <div className="flex items-center gap-2 text-sm">
+                    <div className="flex items-center gap-2 text-xs">
                       <div className="w-full">
                         <div className="flex justify-between text-xs text-muted-foreground mb-1">
                           <span>Progress</span>
@@ -376,8 +374,8 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
 
                 <Separator />
 
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Description</label>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium">Description</label>
                   {editingDescription ? (
                     <Textarea
                       value={tempDescription}
@@ -393,14 +391,14 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                           handleSaveDescription();
                         }
                       }}
-                      className="min-h-[100px]"
+                      className="min-h-[80px]"
                       placeholder="Add a description..."
                       autoFocus
                       data-testid="textarea-edit-description"
                     />
                   ) : (
                     <div
-                      className="text-sm text-muted-foreground cursor-pointer hover-elevate rounded p-2 min-h-[100px]"
+                      className="text-xs text-muted-foreground cursor-pointer hover-elevate rounded p-1.5 min-h-[80px]"
                       onClick={handleStartEditDescription}
                       data-testid="text-description"
                     >
@@ -412,15 +410,15 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                 {task.subtasks && task.subtasks.length > 0 && (
                   <>
                     <Separator />
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium">
                         Subtasks ({task.subtasks.length})
                       </label>
                       <div className="space-y-1">
                         {task.subtasks.map((subtask) => (
                           <div
                             key={subtask.id}
-                            className="text-sm p-2 rounded hover-elevate border border-border"
+                            className="text-xs p-1.5 rounded hover-elevate border border-border"
                           >
                             {subtask.name}
                           </div>
@@ -433,39 +431,39 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
 
               <TabsContent
                 value="comments"
-                className="flex-1 flex flex-col overflow-hidden px-6 mt-4"
+                className="flex-1 flex flex-col overflow-hidden px-4 mt-2"
               >
-                <div className="flex-1 overflow-y-auto space-y-4 mb-4">
+                <div className="flex-1 overflow-y-auto space-y-3 mb-3">
                   {task.comments && task.comments.length > 0 ? (
                     task.comments.map((comment) => (
-                      <div key={comment.id} className="flex gap-3">
-                        <Avatar className="h-8 w-8 shrink-0">
+                      <div key={comment.id} className="flex gap-2">
+                        <Avatar className="h-6 w-6 shrink-0">
                           <AvatarImage src={comment.user?.profileImageUrl || ""} />
                           <AvatarFallback className="text-xs">
                             {getUserInitials(comment.user)}
                           </AvatarFallback>
                         </Avatar>
-                        <div className="flex-1 space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-medium">
+                        <div className="flex-1 space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-medium">
                               {comment.user?.firstName || comment.user?.email}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              {comment.createdAt ? format(new Date(comment.createdAt), "PPp") : ""}
+                              {comment.createdAt ? format(new Date(comment.createdAt), "MMM d, h:mm a") : ""}
                             </span>
                           </div>
-                          <p className="text-sm text-foreground">{comment.content}</p>
+                          <p className="text-xs text-foreground">{comment.content}</p>
                         </div>
                       </div>
                     ))
                   ) : (
-                    <div className="text-center text-sm text-muted-foreground py-8">
+                    <div className="text-center text-xs text-muted-foreground py-6">
                       No comments yet
                     </div>
                   )}
                 </div>
 
-                <form onSubmit={handleAddComment} className="flex gap-2 pb-4">
+                <form onSubmit={handleAddComment} className="flex gap-2 pb-3">
                   <Input
                     placeholder="Add a comment..."
                     value={commentText}
@@ -485,9 +483,9 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
 
               <TabsContent
                 value="activity"
-                className="flex-1 overflow-y-auto px-6 mt-4"
+                className="flex-1 overflow-y-auto px-4 mt-2"
               >
-                <div className="text-center text-sm text-muted-foreground py-8">
+                <div className="text-center text-xs text-muted-foreground py-6">
                   Activity log coming soon
                 </div>
               </TabsContent>
