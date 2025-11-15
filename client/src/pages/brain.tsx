@@ -36,7 +36,7 @@ const SUGGESTED_PROMPTS = [
   { icon: Search, text: "Find all tasks assigned to me this week", category: "Search" },
   { icon: Lightbulb, text: "Brainstorm three new feature ideas", category: "Suggested" },
   { icon: Mail, text: "Generate a welcome email template for new users", category: "Suggested" },
-  { icon: FileText, text: "Create task creation for Prasadi Learning", category: "Suggested" },
+  { icon: FileText, text: "Create task creation for learning", category: "Suggested" },
 ];
 
 const INTEGRATIONS = [
@@ -44,12 +44,12 @@ const INTEGRATIONS = [
   { icon: ImageIcon, text: "Generate image", label: "New", category: "Integrations" },
   { icon: SiGooglecalendar, text: "Ask about my Google Calendar", label: "New", category: "Integrations" },
   { icon: SiNotion, text: "Ask about my Meeting notes", label: "New", category: "Integrations" },
-  { icon: Github, text: "Help using ClickUp", category: "Integrations" },
+  { icon: Github, text: "Help using Prasuti Work", category: "Integrations" },
 ];
 
 const SEARCH_OPTIONS = [
   { icon: Search, text: "Deep Search", label: "New", category: "Search" },
-  { icon: Github, text: "Search ClickUp", category: "Search" },
+  { icon: Github, text: "Search Prasuti Work", category: "Search" },
   { icon: Search, text: "Search the Web", category: "Search" },
 ];
 

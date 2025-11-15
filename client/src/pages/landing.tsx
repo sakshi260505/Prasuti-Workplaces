@@ -9,9 +9,9 @@ export default function Landing() {
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="h-8 w-8 rounded bg-primary flex items-center justify-center text-primary-foreground font-bold">
-              C
+              P
             </div>
-            <span className="text-xl font-bold">ClickUp Clone</span>
+            <span className="text-xl font-bold">Prasuti Work</span>
           </div>
           <a href="/api/login">
             <Button data-testid="button-login">Log In</Button>
@@ -96,7 +96,7 @@ export default function Landing() {
 
       <footer className="border-t border-border py-8">
         <div className="container mx-auto px-4 text-center text-sm text-muted-foreground">
-          <p>&copy; 2024 ClickUp Clone. All rights reserved.</p>
+          <p>&copy; 2024 Prasuti Work. All rights reserved.</p>
         </div>
       </footer>
     </div>

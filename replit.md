@@ -1,4 +1,4 @@
-# ClickUp Clone - Task Management Application
+# Prasuti Work - Task Management Application
 
 ## Overview
 A comprehensive task management application inspired by ClickUp, featuring workspaces, spaces, lists, tasks with multiple views (list, board, calendar), real-time updates via WebSocket, and Replit Auth authentication.
