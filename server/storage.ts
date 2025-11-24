@@ -17,6 +17,11 @@ import {
   chatMessages,
   brainConversations,
   brainMessages,
+  workflows,
+  workflowTasks,
+  workflowExecutions,
+  taskExecutions,
+  scheduledWorkflows,
   type User,
   type UpsertUser,
   type Workspace,
@@ -52,6 +57,14 @@ import {
   goalTasks,
   type Goal,
   type InsertGoal,
+  type Workflow,
+  type InsertWorkflow,
+  type WorkflowTask,
+  type InsertWorkflowTask,
+  type WorkflowExecution,
+  type TaskExecution,
+  type ScheduledWorkflow,
+  type InsertScheduledWorkflow,
 } from "@shared/schema";
 import { db, hasDatabaseUrl } from "./db";
 import { eq, and, desc, asc, inArray } from "drizzle-orm";
@@ -156,6 +169,37 @@ export interface IStorage {
   addGoalTask(goalId: string, taskId: string): Promise<void>;
   removeGoalTask(goalId: string, taskId: string): Promise<void>;
   getGoalTasks(goalId: string): Promise<string[]>;
+
+  // Workflow operations
+  createWorkflow(workflow: any, createdBy: string): Promise<any>;
+  getWorkflow(id: string): Promise<any | undefined>;
+  getWorkspaceWorkflows(workspaceId: string): Promise<any[]>;
+  updateWorkflow(id: string, data: any): Promise<any | undefined>;
+  deleteWorkflow(id: string): Promise<void>;
+
+  // Workflow task operations
+  createWorkflowTask(task: any): Promise<any>;
+  getWorkflowTasks(workflowId: string): Promise<any[]>;
+  updateWorkflowTask(id: string, data: any): Promise<any | undefined>;
+  deleteWorkflowTask(id: string): Promise<void>;
+
+  // Workflow execution operations
+  createWorkflowExecution(workflowId: string, triggeredBy: string): Promise<any>;
+  getWorkflowExecution(id: string): Promise<any | undefined>;
+  getWorkflowExecutions(workflowId: string, limit?: number): Promise<any[]>;
+  updateWorkflowExecution(id: string, data: any): Promise<any | undefined>;
+
+  // Task execution operations
+  createTaskExecution(workflowExecutionId: string, workflowTaskId: string): Promise<any>;
+  updateTaskExecution(id: string, data: any): Promise<any | undefined>;
+  getExecutionTasks(workflowExecutionId: string): Promise<any[]>;
+
+  // Scheduled workflow operations
+  createScheduledWorkflow(schedule: any, createdBy: string): Promise<any>;
+  getScheduledWorkflow(id: string): Promise<any | undefined>;
+  getWorkspaceScheduledWorkflows(workspaceId: string): Promise<any[]>;
+  updateScheduledWorkflow(id: string, data: any): Promise<any | undefined>;
+  deleteScheduledWorkflow(id: string): Promise<void>;
 }
 
 // In-memory storage implementation for when DATABASE_URL is not configured
@@ -180,6 +224,11 @@ export class MemStorage implements IStorage {
   private brainMessages: Map<string, BrainMessage> = new Map();
   private goals: Map<string, Goal> = new Map();
   private goalTasks: Map<string, { id: string; goalId: string; taskId: string }> = new Map();
+  private workflows: Map<string, Workflow> = new Map();
+  private workflowTasks: Map<string, WorkflowTask> = new Map();
+  private workflowExecutions: Map<string, WorkflowExecution> = new Map();
+  private taskExecutions: Map<string, TaskExecution> = new Map();
+  private scheduledWorkflows: Map<string, ScheduledWorkflow> = new Map();
 
   async getUser(id: string): Promise<User | undefined> {
     return this.users.get(id);
@@ -743,6 +792,219 @@ export class MemStorage implements IStorage {
     return Array.from(this.goalTasks.values())
       .filter((gt) => gt.goalId === goalId)
       .map((gt) => gt.taskId);
+  }
+
+  // Workflow operations
+  async createWorkflow(workflowData: InsertWorkflow, createdBy: string): Promise<Workflow> {
+    const id = generateId();
+    const workflow: Workflow = {
+      id,
+      name: workflowData.name,
+      description: workflowData.description ?? null,
+      workspaceId: workflowData.workspaceId,
+      createdBy,
+      mode: workflowData.mode ?? "sequential",
+      isActive: workflowData.isActive ?? true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.workflows.set(id, workflow);
+    return workflow;
+  }
+
+  async getWorkflow(id: string): Promise<Workflow | undefined> {
+    return this.workflows.get(id);
+  }
+
+  async getWorkspaceWorkflows(workspaceId: string): Promise<Workflow[]> {
+    return Array.from(this.workflows.values())
+      .filter((w) => w.workspaceId === workspaceId)
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+
+  async updateWorkflow(id: string, data: Partial<InsertWorkflow>): Promise<Workflow | undefined> {
+    const workflow = this.workflows.get(id);
+    if (!workflow) return undefined;
+    const updated: Workflow = {
+      ...workflow,
+      ...data,
+      updatedAt: new Date(),
+    };
+    this.workflows.set(id, updated);
+    return updated;
+  }
+
+  async deleteWorkflow(id: string): Promise<void> {
+    this.workflows.delete(id);
+    Array.from(this.workflowTasks.entries())
+      .filter(([_, wt]) => wt.workflowId === id)
+      .forEach(([wtId]) => this.workflowTasks.delete(wtId));
+  }
+
+  // Workflow task operations
+  async createWorkflowTask(taskData: InsertWorkflowTask): Promise<WorkflowTask> {
+    const id = generateId();
+    const task: WorkflowTask = {
+      id,
+      workflowId: taskData.workflowId,
+      name: taskData.name,
+      type: taskData.type,
+      command: taskData.command ?? null,
+      packages: taskData.packages ?? null,
+      targetWorkflowId: taskData.targetWorkflowId ?? null,
+      position: taskData.position ?? 0,
+      timeout: taskData.timeout ?? 120000,
+      continueOnError: taskData.continueOnError ?? false,
+      createdAt: new Date(),
+    };
+    this.workflowTasks.set(id, task);
+    return task;
+  }
+
+  async getWorkflowTasks(workflowId: string): Promise<WorkflowTask[]> {
+    return Array.from(this.workflowTasks.values())
+      .filter((wt) => wt.workflowId === workflowId)
+      .sort((a, b) => a.position - b.position);
+  }
+
+  async updateWorkflowTask(id: string, data: Partial<InsertWorkflowTask>): Promise<WorkflowTask | undefined> {
+    const task = this.workflowTasks.get(id);
+    if (!task) return undefined;
+    const updated: WorkflowTask = {
+      ...task,
+      ...data,
+    };
+    this.workflowTasks.set(id, updated);
+    return updated;
+  }
+
+  async deleteWorkflowTask(id: string): Promise<void> {
+    this.workflowTasks.delete(id);
+  }
+
+  // Workflow execution operations
+  async createWorkflowExecution(workflowId: string, triggeredBy: string): Promise<WorkflowExecution> {
+    const id = generateId();
+    const execution: WorkflowExecution = {
+      id,
+      workflowId,
+      triggeredBy,
+      status: "pending",
+      startedAt: null,
+      completedAt: null,
+      error: null,
+      createdAt: new Date(),
+    };
+    this.workflowExecutions.set(id, execution);
+    return execution;
+  }
+
+  async getWorkflowExecution(id: string): Promise<WorkflowExecution | undefined> {
+    return this.workflowExecutions.get(id);
+  }
+
+  async getWorkflowExecutions(workflowId: string, limit: number = 50): Promise<WorkflowExecution[]> {
+    return Array.from(this.workflowExecutions.values())
+      .filter((we) => we.workflowId === workflowId)
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0))
+      .slice(0, limit);
+  }
+
+  async updateWorkflowExecution(id: string, data: Partial<WorkflowExecution>): Promise<WorkflowExecution | undefined> {
+    const execution = this.workflowExecutions.get(id);
+    if (!execution) return undefined;
+    const updated: WorkflowExecution = {
+      ...execution,
+      ...data,
+    };
+    this.workflowExecutions.set(id, updated);
+    return updated;
+  }
+
+  // Task execution operations
+  async createTaskExecution(workflowExecutionId: string, workflowTaskId: string): Promise<TaskExecution> {
+    const id = generateId();
+    const execution: TaskExecution = {
+      id,
+      workflowExecutionId,
+      workflowTaskId,
+      status: "pending",
+      output: null,
+      error: null,
+      exitCode: null,
+      startedAt: null,
+      completedAt: null,
+      createdAt: new Date(),
+    };
+    this.taskExecutions.set(id, execution);
+    return execution;
+  }
+
+  async updateTaskExecution(id: string, data: Partial<TaskExecution>): Promise<TaskExecution | undefined> {
+    const execution = this.taskExecutions.get(id);
+    if (!execution) return undefined;
+    const updated: TaskExecution = {
+      ...execution,
+      ...data,
+    };
+    this.taskExecutions.set(id, updated);
+    return updated;
+  }
+
+  async getExecutionTasks(workflowExecutionId: string): Promise<TaskExecution[]> {
+    return Array.from(this.taskExecutions.values())
+      .filter((te) => te.workflowExecutionId === workflowExecutionId)
+      .sort((a, b) => (a.createdAt?.getTime() || 0) - (b.createdAt?.getTime() || 0));
+  }
+
+  // Scheduled workflow operations
+  async createScheduledWorkflow(scheduleData: InsertScheduledWorkflow, createdBy: string): Promise<ScheduledWorkflow> {
+    const id = generateId();
+    const schedule: ScheduledWorkflow = {
+      id,
+      workflowId: scheduleData.workflowId,
+      name: scheduleData.name,
+      cronExpression: scheduleData.cronExpression,
+      description: scheduleData.description ?? null,
+      isActive: scheduleData.isActive ?? true,
+      lastRunAt: null,
+      nextRunAt: null,
+      createdBy,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.scheduledWorkflows.set(id, schedule);
+    return schedule;
+  }
+
+  async getScheduledWorkflow(id: string): Promise<ScheduledWorkflow | undefined> {
+    return this.scheduledWorkflows.get(id);
+  }
+
+  async getWorkspaceScheduledWorkflows(workspaceId: string): Promise<ScheduledWorkflow[]> {
+    const workflowIds = Array.from(this.workflows.values())
+      .filter((w) => w.workspaceId === workspaceId)
+      .map((w) => w.id);
+    
+    return Array.from(this.scheduledWorkflows.values())
+      .filter((sw) => workflowIds.includes(sw.workflowId))
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+
+  async updateScheduledWorkflow(id: string, data: Partial<InsertScheduledWorkflow>): Promise<ScheduledWorkflow | undefined> {
+    const schedule = this.scheduledWorkflows.get(id);
+    if (!schedule) return undefined;
+    const updated: ScheduledWorkflow = {
+      ...schedule,
+      ...data,
+      updatedAt: new Date(),
+    };
+    this.scheduledWorkflows.set(id, updated);
+    return updated;
+  }
+
+  async deleteScheduledWorkflow(id: string): Promise<void> {
+    this.scheduledWorkflows.delete(id);
   }
 }
 
@@ -1369,6 +1631,215 @@ class DatabaseStorage implements IStorage {
       .from(goalTasks)
       .where(eq(goalTasks.goalId, goalId));
     return tasks.map((t) => t.taskId);
+  }
+
+  // Workflow operations
+  async createWorkflow(workflowData: InsertWorkflow, createdBy: string): Promise<Workflow> {
+    const [workflow] = await db
+      .insert(workflows)
+      .values({ ...workflowData, createdBy })
+      .returning();
+    return workflow;
+  }
+
+  async getWorkflow(id: string): Promise<Workflow | undefined> {
+    const [workflow] = await db.select().from(workflows).where(eq(workflows.id, id));
+    return workflow || undefined;
+  }
+
+  async getWorkspaceWorkflows(workspaceId: string): Promise<Workflow[]> {
+    return await db
+      .select()
+      .from(workflows)
+      .where(eq(workflows.workspaceId, workspaceId))
+      .orderBy(desc(workflows.createdAt));
+  }
+
+  async updateWorkflow(id: string, data: Partial<InsertWorkflow>): Promise<Workflow | undefined> {
+    const normalizedData: any = {
+      updatedAt: new Date(),
+    };
+    if (data.name !== undefined) normalizedData.name = data.name;
+    if (data.description !== undefined) normalizedData.description = data.description;
+    if (data.mode !== undefined) normalizedData.mode = data.mode;
+    if (data.isActive !== undefined) normalizedData.isActive = data.isActive;
+    
+    const [workflow] = await db
+      .update(workflows)
+      .set(normalizedData)
+      .where(eq(workflows.id, id))
+      .returning();
+    return workflow || undefined;
+  }
+
+  async deleteWorkflow(id: string): Promise<void> {
+    await db.delete(workflows).where(eq(workflows.id, id));
+  }
+
+  // Workflow task operations
+  async createWorkflowTask(taskData: InsertWorkflowTask): Promise<WorkflowTask> {
+    const [task] = await db
+      .insert(workflowTasks)
+      .values(taskData)
+      .returning();
+    return task;
+  }
+
+  async getWorkflowTasks(workflowId: string): Promise<WorkflowTask[]> {
+    return await db
+      .select()
+      .from(workflowTasks)
+      .where(eq(workflowTasks.workflowId, workflowId))
+      .orderBy(asc(workflowTasks.position));
+  }
+
+  async updateWorkflowTask(id: string, data: Partial<InsertWorkflowTask>): Promise<WorkflowTask | undefined> {
+    const normalizedData: any = {};
+    if (data.name !== undefined) normalizedData.name = data.name;
+    if (data.type !== undefined) normalizedData.type = data.type;
+    if (data.command !== undefined) normalizedData.command = data.command;
+    if (data.packages !== undefined) normalizedData.packages = data.packages;
+    if (data.targetWorkflowId !== undefined) normalizedData.targetWorkflowId = data.targetWorkflowId;
+    if (data.position !== undefined) normalizedData.position = data.position;
+    if (data.timeout !== undefined) normalizedData.timeout = data.timeout;
+    if (data.continueOnError !== undefined) normalizedData.continueOnError = data.continueOnError;
+    
+    const [task] = await db
+      .update(workflowTasks)
+      .set(normalizedData)
+      .where(eq(workflowTasks.id, id))
+      .returning();
+    return task || undefined;
+  }
+
+  async deleteWorkflowTask(id: string): Promise<void> {
+    await db.delete(workflowTasks).where(eq(workflowTasks.id, id));
+  }
+
+  // Workflow execution operations
+  async createWorkflowExecution(workflowId: string, triggeredBy: string): Promise<WorkflowExecution> {
+    const [execution] = await db
+      .insert(workflowExecutions)
+      .values({ workflowId, triggeredBy })
+      .returning();
+    return execution;
+  }
+
+  async getWorkflowExecution(id: string): Promise<WorkflowExecution | undefined> {
+    const [execution] = await db.select().from(workflowExecutions).where(eq(workflowExecutions.id, id));
+    return execution || undefined;
+  }
+
+  async getWorkflowExecutions(workflowId: string, limit: number = 50): Promise<WorkflowExecution[]> {
+    return await db
+      .select()
+      .from(workflowExecutions)
+      .where(eq(workflowExecutions.workflowId, workflowId))
+      .orderBy(desc(workflowExecutions.createdAt))
+      .limit(limit);
+  }
+
+  async updateWorkflowExecution(id: string, data: Partial<WorkflowExecution>): Promise<WorkflowExecution | undefined> {
+    const normalizedData: any = {};
+    if (data.status !== undefined) normalizedData.status = data.status;
+    if (data.startedAt !== undefined) normalizedData.startedAt = data.startedAt;
+    if (data.completedAt !== undefined) normalizedData.completedAt = data.completedAt;
+    if (data.error !== undefined) normalizedData.error = data.error;
+    
+    const [execution] = await db
+      .update(workflowExecutions)
+      .set(normalizedData)
+      .where(eq(workflowExecutions.id, id))
+      .returning();
+    return execution || undefined;
+  }
+
+  // Task execution operations
+  async createTaskExecution(workflowExecutionId: string, workflowTaskId: string): Promise<TaskExecution> {
+    const [execution] = await db
+      .insert(taskExecutions)
+      .values({ workflowExecutionId, workflowTaskId })
+      .returning();
+    return execution;
+  }
+
+  async updateTaskExecution(id: string, data: Partial<TaskExecution>): Promise<TaskExecution | undefined> {
+    const normalizedData: any = {};
+    if (data.status !== undefined) normalizedData.status = data.status;
+    if (data.output !== undefined) normalizedData.output = data.output;
+    if (data.error !== undefined) normalizedData.error = data.error;
+    if (data.exitCode !== undefined) normalizedData.exitCode = data.exitCode;
+    if (data.startedAt !== undefined) normalizedData.startedAt = data.startedAt;
+    if (data.completedAt !== undefined) normalizedData.completedAt = data.completedAt;
+    
+    const [execution] = await db
+      .update(taskExecutions)
+      .set(normalizedData)
+      .where(eq(taskExecutions.id, id))
+      .returning();
+    return execution || undefined;
+  }
+
+  async getExecutionTasks(workflowExecutionId: string): Promise<TaskExecution[]> {
+    return await db
+      .select()
+      .from(taskExecutions)
+      .where(eq(taskExecutions.workflowExecutionId, workflowExecutionId))
+      .orderBy(asc(taskExecutions.createdAt));
+  }
+
+  // Scheduled workflow operations
+  async createScheduledWorkflow(scheduleData: InsertScheduledWorkflow, createdBy: string): Promise<ScheduledWorkflow> {
+    const [schedule] = await db
+      .insert(scheduledWorkflows)
+      .values({ ...scheduleData, createdBy })
+      .returning();
+    return schedule;
+  }
+
+  async getScheduledWorkflow(id: string): Promise<ScheduledWorkflow | undefined> {
+    const [schedule] = await db.select().from(scheduledWorkflows).where(eq(scheduledWorkflows.id, id));
+    return schedule || undefined;
+  }
+
+  async getWorkspaceScheduledWorkflows(workspaceId: string): Promise<ScheduledWorkflow[]> {
+    const workspaceWorkflows = await db
+      .select()
+      .from(workflows)
+      .where(eq(workflows.workspaceId, workspaceId));
+    
+    const workflowIds = workspaceWorkflows.map((w) => w.id);
+    
+    if (workflowIds.length === 0) {
+      return [];
+    }
+    
+    return await db
+      .select()
+      .from(scheduledWorkflows)
+      .where(inArray(scheduledWorkflows.workflowId, workflowIds))
+      .orderBy(desc(scheduledWorkflows.createdAt));
+  }
+
+  async updateScheduledWorkflow(id: string, data: Partial<InsertScheduledWorkflow>): Promise<ScheduledWorkflow | undefined> {
+    const normalizedData: any = {
+      updatedAt: new Date(),
+    };
+    if (data.name !== undefined) normalizedData.name = data.name;
+    if (data.cronExpression !== undefined) normalizedData.cronExpression = data.cronExpression;
+    if (data.description !== undefined) normalizedData.description = data.description;
+    if (data.isActive !== undefined) normalizedData.isActive = data.isActive;
+    
+    const [schedule] = await db
+      .update(scheduledWorkflows)
+      .set(normalizedData)
+      .where(eq(scheduledWorkflows.id, id))
+      .returning();
+    return schedule || undefined;
+  }
+
+  async deleteScheduledWorkflow(id: string): Promise<void> {
+    await db.delete(scheduledWorkflows).where(eq(scheduledWorkflows.id, id));
   }
 }
 

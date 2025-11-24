@@ -17,6 +17,8 @@ import Chat from "@/pages/chat";
 import Brain from "@/pages/brain";
 import Settings from "@/pages/settings";
 import Goals from "@/pages/goals";
+import Workflows from "@/pages/workflows";
+import WorkflowDetail from "@/pages/workflow-detail";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -40,6 +42,8 @@ function Router() {
           <Route path="/chat/:id?" component={Chat} />
           <Route path="/brain/:id?" component={Brain} />
           <Route path="/goals" component={Goals} />
+          <Route path="/workflows" component={Workflows} />
+          <Route path="/workflows/:id" component={WorkflowDetail} />
           <Route path="/list/:id" component={ListView} />
           <Route path="/space/:id" component={SpaceView} />
           <Route path="/settings" component={Settings} />

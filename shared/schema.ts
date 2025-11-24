@@ -235,6 +235,80 @@ export const chatMessages = pgTable("chat_messages", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Workflow-related enums
+export const workflowModeEnum = pgEnum("workflow_mode", ["sequential", "parallel"]);
+export const workflowTaskTypeEnum = pgEnum("workflow_task_type", ["command", "install_packages", "run_workflow"]);
+export const executionStatusEnum = pgEnum("execution_status", ["pending", "running", "completed", "failed", "cancelled"]);
+
+// Workflows - Replit-style workflow automation
+export const workflows = pgTable("workflows", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description"),
+  workspaceId: varchar("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  createdBy: varchar("created_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+  mode: workflowModeEnum("mode").default("sequential").notNull(),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Workflow tasks - Individual tasks within a workflow
+export const workflowTasks = pgTable("workflow_tasks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  workflowId: varchar("workflow_id").notNull().references(() => workflows.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  type: workflowTaskTypeEnum("type").notNull(),
+  command: text("command"), // for command type
+  packages: text("packages").array(), // for install_packages type
+  targetWorkflowId: varchar("target_workflow_id").references(() => workflows.id, { onDelete: "set null" }), // for run_workflow type
+  position: integer("position").default(0).notNull(),
+  timeout: integer("timeout").default(120000), // in milliseconds, default 2 minutes
+  continueOnError: boolean("continue_on_error").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Workflow executions - Track workflow runs
+export const workflowExecutions = pgTable("workflow_executions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  workflowId: varchar("workflow_id").notNull().references(() => workflows.id, { onDelete: "cascade" }),
+  triggeredBy: varchar("triggered_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+  status: executionStatusEnum("status").default("pending").notNull(),
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  error: text("error"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Task executions - Track individual task executions within a workflow run
+export const taskExecutions = pgTable("task_executions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  workflowExecutionId: varchar("workflow_execution_id").notNull().references(() => workflowExecutions.id, { onDelete: "cascade" }),
+  workflowTaskId: varchar("workflow_task_id").notNull().references(() => workflowTasks.id, { onDelete: "cascade" }),
+  status: executionStatusEnum("status").default("pending").notNull(),
+  output: text("output"),
+  error: text("error"),
+  exitCode: integer("exit_code"),
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Scheduled workflows - Cron-style scheduling
+export const scheduledWorkflows = pgTable("scheduled_workflows", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  workflowId: varchar("workflow_id").notNull().references(() => workflows.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  cronExpression: varchar("cron_expression", { length: 100 }).notNull(),
+  description: text("description"),
+  isActive: boolean("is_active").default(true),
+  lastRunAt: timestamp("last_run_at"),
+  nextRunAt: timestamp("next_run_at"),
+  createdBy: varchar("created_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   ownedWorkspaces: many(workspaces),
@@ -459,6 +533,66 @@ export const goalTasksRelations = relations(goalTasks, ({ one }) => ({
   task: one(tasks, {
     fields: [goalTasks.taskId],
     references: [tasks.id],
+  }),
+}));
+
+export const workflowsRelations = relations(workflows, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [workflows.workspaceId],
+    references: [workspaces.id],
+  }),
+  creator: one(users, {
+    fields: [workflows.createdBy],
+    references: [users.id],
+  }),
+  tasks: many(workflowTasks),
+  executions: many(workflowExecutions),
+  scheduledRuns: many(scheduledWorkflows),
+}));
+
+export const workflowTasksRelations = relations(workflowTasks, ({ one, many }) => ({
+  workflow: one(workflows, {
+    fields: [workflowTasks.workflowId],
+    references: [workflows.id],
+  }),
+  targetWorkflow: one(workflows, {
+    fields: [workflowTasks.targetWorkflowId],
+    references: [workflows.id],
+  }),
+  executions: many(taskExecutions),
+}));
+
+export const workflowExecutionsRelations = relations(workflowExecutions, ({ one, many }) => ({
+  workflow: one(workflows, {
+    fields: [workflowExecutions.workflowId],
+    references: [workflows.id],
+  }),
+  triggeredBy: one(users, {
+    fields: [workflowExecutions.triggeredBy],
+    references: [users.id],
+  }),
+  taskExecutions: many(taskExecutions),
+}));
+
+export const taskExecutionsRelations = relations(taskExecutions, ({ one }) => ({
+  workflowExecution: one(workflowExecutions, {
+    fields: [taskExecutions.workflowExecutionId],
+    references: [workflowExecutions.id],
+  }),
+  workflowTask: one(workflowTasks, {
+    fields: [taskExecutions.workflowTaskId],
+    references: [workflowTasks.id],
+  }),
+}));
+
+export const scheduledWorkflowsRelations = relations(scheduledWorkflows, ({ one }) => ({
+  workflow: one(workflows, {
+    fields: [scheduledWorkflows.workflowId],
+    references: [workflows.id],
+  }),
+  creator: one(users, {
+    fields: [scheduledWorkflows.createdBy],
+    references: [users.id],
   }),
 }));
 
@@ -696,4 +830,73 @@ export type ActivityLog = typeof activityLog.$inferSelect;
 
 export type ActivityLogWithUser = ActivityLog & {
   user: User;
+};
+
+// Workflow insert schemas
+export const insertWorkflowSchema = createInsertSchema(workflows).pick({
+  name: true,
+  description: true,
+  workspaceId: true,
+  mode: true,
+  isActive: true,
+});
+
+export const updateWorkflowSchema = insertWorkflowSchema.partial();
+
+export const insertWorkflowTaskSchema = createInsertSchema(workflowTasks).pick({
+  workflowId: true,
+  name: true,
+  type: true,
+  command: true,
+  packages: true,
+  targetWorkflowId: true,
+  position: true,
+  timeout: true,
+  continueOnError: true,
+});
+
+export const updateWorkflowTaskSchema = insertWorkflowTaskSchema.partial();
+
+export const insertScheduledWorkflowSchema = createInsertSchema(scheduledWorkflows).pick({
+  workflowId: true,
+  name: true,
+  cronExpression: true,
+  description: true,
+  isActive: true,
+});
+
+export const updateScheduledWorkflowSchema = insertScheduledWorkflowSchema.partial();
+
+// Workflow type exports
+export type InsertWorkflow = z.infer<typeof insertWorkflowSchema>;
+export type UpdateWorkflow = z.infer<typeof updateWorkflowSchema>;
+export type Workflow = typeof workflows.$inferSelect;
+
+export type InsertWorkflowTask = z.infer<typeof insertWorkflowTaskSchema>;
+export type UpdateWorkflowTask = z.infer<typeof updateWorkflowTaskSchema>;
+export type WorkflowTask = typeof workflowTasks.$inferSelect;
+
+export type WorkflowExecution = typeof workflowExecutions.$inferSelect;
+export type TaskExecution = typeof taskExecutions.$inferSelect;
+
+export type InsertScheduledWorkflow = z.infer<typeof insertScheduledWorkflowSchema>;
+export type UpdateScheduledWorkflow = z.infer<typeof updateScheduledWorkflowSchema>;
+export type ScheduledWorkflow = typeof scheduledWorkflows.$inferSelect;
+
+// Extended types with relations for frontend use
+export type WorkflowWithDetails = Workflow & {
+  creator: User;
+  tasks: WorkflowTask[];
+  executions?: WorkflowExecution[];
+};
+
+export type WorkflowExecutionWithDetails = WorkflowExecution & {
+  workflow: Workflow;
+  triggeredBy: User;
+  taskExecutions: (TaskExecution & { workflowTask: WorkflowTask })[];
+};
+
+export type ScheduledWorkflowWithDetails = ScheduledWorkflow & {
+  workflow: Workflow;
+  creator: User;
 };

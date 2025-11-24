@@ -20,6 +20,12 @@ import {
   insertBrainConversationSchema,
   insertBrainMessageSchema,
   insertGoalSchema,
+  insertWorkflowSchema,
+  updateWorkflowSchema,
+  insertWorkflowTaskSchema,
+  updateWorkflowTaskSchema,
+  insertScheduledWorkflowSchema,
+  updateScheduledWorkflowSchema,
 } from "@shared/schema";
 
 interface AuthRequest extends Request {
@@ -951,6 +957,235 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting goal:", error);
       res.status(500).json({ message: "Failed to delete goal" });
+    }
+  });
+
+  // Workflow routes
+  app.post("/api/workflows", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const data = insertWorkflowSchema.parse(req.body);
+      const workflow = await storage.createWorkflow(data, userId);
+      res.json(workflow);
+    } catch (error: any) {
+      console.error("Error creating workflow:", error);
+      res.status(400).json({ message: error.message || "Failed to create workflow" });
+    }
+  });
+
+  app.get("/api/workspaces/:workspaceId/workflows", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const workflows = await storage.getWorkspaceWorkflows(req.params.workspaceId);
+      res.json(workflows);
+    } catch (error) {
+      console.error("Error fetching workflows:", error);
+      res.status(500).json({ message: "Failed to fetch workflows" });
+    }
+  });
+
+  app.get("/api/workflows/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const workflow = await storage.getWorkflow(req.params.id);
+      if (!workflow) {
+        return res.status(404).json({ message: "Workflow not found" });
+      }
+      res.json(workflow);
+    } catch (error) {
+      console.error("Error fetching workflow:", error);
+      res.status(500).json({ message: "Failed to fetch workflow" });
+    }
+  });
+
+  app.patch("/api/workflows/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const data = updateWorkflowSchema.parse(req.body);
+      const workflow = await storage.updateWorkflow(req.params.id, data);
+      if (!workflow) {
+        return res.status(404).json({ message: "Workflow not found" });
+      }
+      res.json(workflow);
+    } catch (error: any) {
+      console.error("Error updating workflow:", error);
+      res.status(400).json({ message: error.message || "Failed to update workflow" });
+    }
+  });
+
+  app.delete("/api/workflows/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      await storage.deleteWorkflow(req.params.id);
+      res.json({ message: "Workflow deleted" });
+    } catch (error) {
+      console.error("Error deleting workflow:", error);
+      res.status(500).json({ message: "Failed to delete workflow" });
+    }
+  });
+
+  // Workflow task routes
+  app.post("/api/workflows/:workflowId/tasks", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const data = insertWorkflowTaskSchema.parse({ ...req.body, workflowId: req.params.workflowId });
+      const task = await storage.createWorkflowTask(data);
+      res.json(task);
+    } catch (error: any) {
+      console.error("Error creating workflow task:", error);
+      res.status(400).json({ message: error.message || "Failed to create workflow task" });
+    }
+  });
+
+  app.get("/api/workflows/:workflowId/tasks", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const tasks = await storage.getWorkflowTasks(req.params.workflowId);
+      res.json(tasks);
+    } catch (error) {
+      console.error("Error fetching workflow tasks:", error);
+      res.status(500).json({ message: "Failed to fetch workflow tasks" });
+    }
+  });
+
+  app.patch("/api/workflow-tasks/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const data = updateWorkflowTaskSchema.parse(req.body);
+      const task = await storage.updateWorkflowTask(req.params.id, data);
+      if (!task) {
+        return res.status(404).json({ message: "Workflow task not found" });
+      }
+      res.json(task);
+    } catch (error: any) {
+      console.error("Error updating workflow task:", error);
+      res.status(400).json({ message: error.message || "Failed to update workflow task" });
+    }
+  });
+
+  app.delete("/api/workflow-tasks/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      await storage.deleteWorkflowTask(req.params.id);
+      res.json({ message: "Workflow task deleted" });
+    } catch (error) {
+      console.error("Error deleting workflow task:", error);
+      res.status(500).json({ message: "Failed to delete workflow task" });
+    }
+  });
+
+  // Workflow execution routes
+  app.post("/api/workflows/:id/execute", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const workflow = await storage.getWorkflow(req.params.id);
+      if (!workflow) {
+        return res.status(404).json({ message: "Workflow not found" });
+      }
+
+      const execution = await storage.createWorkflowExecution(req.params.id, userId);
+      res.json(execution);
+    } catch (error: any) {
+      console.error("Error executing workflow:", error);
+      res.status(400).json({ message: error.message || "Failed to execute workflow" });
+    }
+  });
+
+  app.get("/api/workflows/:id/executions", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
+      const executions = await storage.getWorkflowExecutions(req.params.id, limit);
+      res.json(executions);
+    } catch (error) {
+      console.error("Error fetching workflow executions:", error);
+      res.status(500).json({ message: "Failed to fetch workflow executions" });
+    }
+  });
+
+  app.get("/api/workflow-executions/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const execution = await storage.getWorkflowExecution(req.params.id);
+      if (!execution) {
+        return res.status(404).json({ message: "Workflow execution not found" });
+      }
+      res.json(execution);
+    } catch (error) {
+      console.error("Error fetching workflow execution:", error);
+      res.status(500).json({ message: "Failed to fetch workflow execution" });
+    }
+  });
+
+  app.get("/api/workflow-executions/:id/tasks", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const tasks = await storage.getExecutionTasks(req.params.id);
+      res.json(tasks);
+    } catch (error) {
+      console.error("Error fetching execution tasks:", error);
+      res.status(500).json({ message: "Failed to fetch execution tasks" });
+    }
+  });
+
+  // Scheduled workflow routes
+  app.post("/api/scheduled-workflows", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const data = insertScheduledWorkflowSchema.parse(req.body);
+      const schedule = await storage.createScheduledWorkflow(data, userId);
+      res.json(schedule);
+    } catch (error: any) {
+      console.error("Error creating scheduled workflow:", error);
+      res.status(400).json({ message: error.message || "Failed to create scheduled workflow" });
+    }
+  });
+
+  app.get("/api/workspaces/:workspaceId/scheduled-workflows", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const schedules = await storage.getWorkspaceScheduledWorkflows(req.params.workspaceId);
+      res.json(schedules);
+    } catch (error) {
+      console.error("Error fetching scheduled workflows:", error);
+      res.status(500).json({ message: "Failed to fetch scheduled workflows" });
+    }
+  });
+
+  app.get("/api/scheduled-workflows/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const schedule = await storage.getScheduledWorkflow(req.params.id);
+      if (!schedule) {
+        return res.status(404).json({ message: "Scheduled workflow not found" });
+      }
+      res.json(schedule);
+    } catch (error) {
+      console.error("Error fetching scheduled workflow:", error);
+      res.status(500).json({ message: "Failed to fetch scheduled workflow" });
+    }
+  });
+
+  app.patch("/api/scheduled-workflows/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const data = updateScheduledWorkflowSchema.parse(req.body);
+      const schedule = await storage.updateScheduledWorkflow(req.params.id, data);
+      if (!schedule) {
+        return res.status(404).json({ message: "Scheduled workflow not found" });
+      }
+      res.json(schedule);
+    } catch (error: any) {
+      console.error("Error updating scheduled workflow:", error);
+      res.status(400).json({ message: error.message || "Failed to update scheduled workflow" });
+    }
+  });
+
+  app.delete("/api/scheduled-workflows/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      await storage.deleteScheduledWorkflow(req.params.id);
+      res.json({ message: "Scheduled workflow deleted" });
+    } catch (error) {
+      console.error("Error deleting scheduled workflow:", error);
+      res.status(500).json({ message: "Failed to delete scheduled workflow" });
     }
   });
 

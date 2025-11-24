@@ -35,6 +35,7 @@ import {
   MessageSquare,
   Sparkles,
   Target,
+  Zap,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
@@ -202,6 +203,23 @@ export function AppSidebar() {
                 </TooltipTrigger>
                 <TooltipContent side="right">
                   Goals
+                </TooltipContent>
+              </Tooltip>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <SidebarMenuButton asChild data-active={location.startsWith("/workflows")}>
+                    <Link href="/workflows">
+                      <a className="flex items-center gap-2" data-testid="link-workflows">
+                        <Zap className="h-4 w-4" />
+                        <span className="group-data-[collapsible=icon]:hidden">Workflows</span>
+                      </a>
+                    </Link>
+                  </SidebarMenuButton>
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  Workflows
                 </TooltipContent>
               </Tooltip>
             </SidebarMenuItem>
