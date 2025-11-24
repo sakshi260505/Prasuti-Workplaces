@@ -71,7 +71,7 @@ export function CreateTaskDialog({ open, onOpenChange, listId, parentTaskId }: C
       listId,
       parentTaskId,
       priority,
-      dueDate: dueDate?.toISOString(),
+      dueDate: dueDate as any,
       timeEstimate: timeEstimate ? parseInt(timeEstimate) : undefined,
       status: "todo",
     });

@@ -394,7 +394,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "Unauthorized" });
       }
 
-      const data = insertTaskSchema.parse(req.body);
+      const body = req.body;
+      
+      const parsedBody = {
+        ...body,
+        dueDate: body.dueDate ? new Date(body.dueDate) : undefined,
+      };
+
+      const data = insertTaskSchema.parse(parsedBody);
       const task = await storage.createTask(data, userId);
 
       // Broadcast task creation via WebSocket
