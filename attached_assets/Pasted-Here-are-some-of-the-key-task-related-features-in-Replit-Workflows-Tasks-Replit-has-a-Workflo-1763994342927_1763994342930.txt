@@ -1,0 +1,65 @@
+Here are some of the key “task”-related features in Replit:
+
+Workflows + Tasks
+
+Replit has a Workflows feature where you can define a sequence of tasks. 
+Replit Docs
++2
+Replit Blog
++2
+
+Each task in a workflow can be:
+
+A shell command to execute. 
+Replit Docs
++1
+
+An “Install Packages” task, which installs dependencies automatically. 
+Replit Docs
+
+Another workflow (i.e., a “Run Workflow” task) so you can chain or reuse workflows. 
+Replit Docs
+
+Workflows can run in sequential mode (one task after another) or in parallel mode (tasks run at the same time). 
+Replit Docs
+
+You can assign a workflow to the “Run” button in the Replit IDE, so pressing Run triggers that workflow. 
+Replit Docs
++1
+
+The output of tasks/workflows is shown in a Console pane. 
+Replit Docs
+
+Under the hood, Replit uses a backend (called “pid2”) to manage processes, spawn tasks, track their state, and stream their output. 
+Replit Blog
+
+Scheduled / Cron-like Tasks (“Scheduled Deployments”)
+
+Replit supports scheduled jobs / “scheduled deployments” that run a command at fixed times. 
+Replit Docs
+
+You specify a “build command” (preparing the environment) and a “run command” (the task to do). 
+Replit Docs
+
+The scheduler supports natural language descriptions (“Every Monday at 10 AM”) which get converted to cron expressions. 
+Replit Docs
+
+Jobs have timeouts, so they don’t run indefinitely. 
+Replit Docs
+
+You can add secrets / environment variables specifically for scheduled jobs. 
+Replit Docs
+
+AI-Agent / Task Planning
+
+In Replit’s Plan Mode, the Replit Agent can generate structured task lists from user prompts: i.e., you give a high-level requirement, and the Agent decomposes it into tasks. 
+Replit Docs
+
+Once you approve the task list (“Start building”), the Agent can switch to Build Mode and implement those tasks. 
+Replit Docs
+
+Replit has introduced a Queue for Agent task management — you can submit multiple tasks while the Agent works; tasks are queued, can be reordered, prioritized; each has settings like “extended thinking” or “which model to use.” 
+AlternativeTo
+
+In the Agent prompt, you can include: natural language descriptions, file attachments, or even URLs / web content for context. 
+Replit Docs
