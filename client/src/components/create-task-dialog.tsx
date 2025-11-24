@@ -36,7 +36,10 @@ export function CreateTaskDialog({ open, onOpenChange, listId, parentTaskId }: C
       return await apiRequest("POST", "/api/tasks", data);
     },
     onSuccess: () => {
+      // Invalidate all task-related queries to update across the app
       queryClient.invalidateQueries({ queryKey: ["/api/lists", listId, "tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/workspaces"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
       toast({
         title: "Success",
         description: "Task created successfully",

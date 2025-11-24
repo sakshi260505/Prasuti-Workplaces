@@ -9,6 +9,7 @@ import { TaskBoardView } from "@/components/task-board-view";
 import { TaskCalendarView } from "@/components/task-calendar-view";
 import { TaskTableView } from "@/components/task-table-view";
 import { CreateTaskDialog } from "@/components/create-task-dialog";
+import { CreateSpaceDialog } from "@/components/create-space-dialog";
 import { TaskDetailPanel } from "@/components/task-detail-panel";
 import { EmptyState } from "@/components/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,11 +28,16 @@ export default function ListView() {
 
   const [view, setView] = useState<"list" | "board" | "calendar" | "table">("list");
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [createSpaceOpen, setCreateSpaceOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [detailPanelOpen, setDetailPanelOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
+
+  const { data: workspace } = useQuery<{ id: string; name: string }>({
+    queryKey: ["/api/workspaces/current"],
+  });
 
   const { data: list, isLoading: listLoading } = useQuery<ListWithTasks>({
     queryKey: ["/api/lists", listId],
@@ -120,6 +126,7 @@ export default function ListView() {
       <TopBar 
         breadcrumbs={breadcrumbs} 
         onCreateTask={handleCreateTask}
+        onCreateSpace={() => setCreateSpaceOpen(true)}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
       />
@@ -263,6 +270,12 @@ export default function ListView() {
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}
         listId={listId}
+      />
+
+      <CreateSpaceDialog
+        open={createSpaceOpen}
+        onOpenChange={setCreateSpaceOpen}
+        workspaceId={workspace?.id || ""}
       />
 
       <TaskDetailPanel

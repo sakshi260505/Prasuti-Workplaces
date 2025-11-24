@@ -80,7 +80,11 @@ export default function Home() {
 
   return (
     <div className="flex flex-col h-screen">
-      <TopBar breadcrumbs={[{ label: "Home" }]} onCreateTask={handleCreateTask} />
+      <TopBar 
+        breadcrumbs={[{ label: "Home" }]} 
+        onCreateTask={handleCreateTask}
+        onCreateSpace={() => setCreateSpaceOpen(true)}
+      />
 
       <div className="flex-1 overflow-y-auto p-3">
         <div className="max-w-7xl mx-auto space-y-3">

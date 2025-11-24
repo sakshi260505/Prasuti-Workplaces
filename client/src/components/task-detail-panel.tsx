@@ -59,8 +59,10 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
       return await apiRequest("PATCH", `/api/tasks/${taskId}`, data);
     },
     onSuccess: () => {
+      // Invalidate all task-related queries to update across the app
       queryClient.invalidateQueries({ queryKey: ["/api/tasks", taskId] });
       queryClient.invalidateQueries({ queryKey: ["/api/lists"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/workspaces"] });
       toast({
         title: "Success",
         description: "Task updated successfully",

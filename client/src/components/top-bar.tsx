@@ -1,4 +1,4 @@
-import { Search, Plus, Bell, Settings } from "lucide-react";
+import { Search, Plus, Bell, Settings, FolderPlus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -15,11 +15,12 @@ import {
 interface TopBarProps {
   breadcrumbs?: { label: string; href?: string }[];
   onCreateTask?: () => void;
+  onCreateSpace?: () => void;
   searchQuery?: string;
   onSearchChange?: (query: string) => void;
 }
 
-export function TopBar({ breadcrumbs = [], onCreateTask, searchQuery = "", onSearchChange }: TopBarProps) {
+export function TopBar({ breadcrumbs = [], onCreateTask, onCreateSpace, searchQuery = "", onSearchChange }: TopBarProps) {
   return (
     <header className="flex h-14 items-center justify-between gap-4 border-b border-border bg-background px-4">
       <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -57,6 +58,18 @@ export function TopBar({ breadcrumbs = [], onCreateTask, searchQuery = "", onSea
             data-testid="input-search"
           />
         </div>
+
+        {onCreateSpace && (
+          <Button
+            onClick={onCreateSpace}
+            variant="outline"
+            className="gap-2"
+            data-testid="button-create-space"
+          >
+            <FolderPlus className="h-4 w-4" />
+            <span className="hidden md:inline">New Space</span>
+          </Button>
+        )}
 
         {onCreateTask && (
           <Button
