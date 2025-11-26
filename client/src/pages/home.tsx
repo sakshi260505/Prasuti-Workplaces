@@ -13,6 +13,7 @@ import { Link } from "wouter";
 import type { TaskWithDetails, Space, List } from "@shared/schema";
 import { Badge } from "@/components/ui/badge";
 import { format, isBefore, startOfDay, differenceInDays } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
 
 interface SpaceWithDetails extends Space {
   folders?: any[];
@@ -20,6 +21,7 @@ interface SpaceWithDetails extends Space {
 }
 
 export default function Home() {
+  const { toast } = useToast();
   const [createTaskOpen, setCreateTaskOpen] = useState(false);
   const [createSpaceOpen, setCreateSpaceOpen] = useState(false);
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
@@ -70,12 +72,15 @@ export default function Home() {
 
   const handleCreateTask = () => {
     if (allLists.length === 0) {
-      setCreateSpaceOpen(true);
-    } else {
-      // Use the first available list
-      setSelectedListId(allLists[0].id);
-      setCreateTaskOpen(true);
+      toast({
+        title: "No list available",
+        description: "Please create a space with a list first to add tasks.",
+      });
+      return;
     }
+    // Use the first available list
+    setSelectedListId(allLists[0].id);
+    setCreateTaskOpen(true);
   };
 
   return (
