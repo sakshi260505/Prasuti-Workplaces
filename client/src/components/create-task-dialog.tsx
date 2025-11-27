@@ -18,11 +18,12 @@ import type { InsertTask } from "@shared/schema";
 interface CreateTaskDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  listId: string;
+  listId?: string;
+  workspaceId?: string;
   parentTaskId?: string;
 }
 
-export function CreateTaskDialog({ open, onOpenChange, listId, parentTaskId }: CreateTaskDialogProps) {
+export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, parentTaskId }: CreateTaskDialogProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
@@ -37,9 +38,12 @@ export function CreateTaskDialog({ open, onOpenChange, listId, parentTaskId }: C
     },
     onSuccess: () => {
       // Invalidate all task-related queries to update across the app
-      queryClient.invalidateQueries({ queryKey: ["/api/lists", listId, "tasks"] });
+      if (listId) {
+        queryClient.invalidateQueries({ queryKey: ["/api/lists", listId, "tasks"] });
+      }
       queryClient.invalidateQueries({ queryKey: ["/api/workspaces"] });
       queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/lists"] });
       toast({
         title: "Success",
         description: "Task created successfully",
@@ -72,6 +76,7 @@ export function CreateTaskDialog({ open, onOpenChange, listId, parentTaskId }: C
       name: name.trim(),
       description: description.trim() || undefined,
       listId,
+      workspaceId,
       parentTaskId,
       priority,
       dueDate: dueDate as any,

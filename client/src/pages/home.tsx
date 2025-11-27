@@ -8,23 +8,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CreateTaskDialog } from "@/components/create-task-dialog";
 import { CreateListDialog } from "@/components/create-list-dialog";
 import { CreateSpaceDialog } from "@/components/create-space-dialog";
-import { Plus, CheckCircle2, Clock, AlertCircle, TrendingUp, Circle, ListTodo, Calendar as CalendarIcon, FolderPlus } from "lucide-react";
+import { CheckCircle2, Clock, AlertCircle, ListTodo, Calendar as CalendarIcon } from "lucide-react";
 import { Link } from "wouter";
-import type { TaskWithDetails, Space, List } from "@shared/schema";
+import type { TaskWithDetails } from "@shared/schema";
 import { Badge } from "@/components/ui/badge";
 import { format, isBefore, startOfDay, differenceInDays } from "date-fns";
-import { useToast } from "@/hooks/use-toast";
-
-interface SpaceWithDetails extends Space {
-  folders?: any[];
-  lists?: List[];
-}
 
 export default function Home() {
-  const { toast } = useToast();
   const [createTaskOpen, setCreateTaskOpen] = useState(false);
   const [createSpaceOpen, setCreateSpaceOpen] = useState(false);
-  const [selectedListId, setSelectedListId] = useState<string | null>(null);
 
   const { data: workspace, isLoading: workspaceLoading } = useQuery<{ id: string; name: string }>({
     queryKey: ["/api/workspaces/current"],
@@ -37,11 +29,6 @@ export default function Home() {
 
   const { data: recentActivity = [], isLoading: activityLoading } = useQuery<any[]>({
     queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "recent-activity"],
-    enabled: !!workspace,
-  });
-
-  const { data: spaces = [] } = useQuery<SpaceWithDetails[]>({
-    queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "spaces"],
     enabled: !!workspace,
   });
 
@@ -63,23 +50,7 @@ export default function Home() {
     return daysUntilDue >= 0 && daysUntilDue <= 7;
   });
 
-  // Get all available lists from spaces
-  const allLists: List[] = spaces.flatMap((space) => {
-    const spaceLists = space.lists || [];
-    const folderLists = (space.folders || []).flatMap((folder: any) => folder.lists || []);
-    return [...spaceLists, ...folderLists];
-  });
-
   const handleCreateTask = () => {
-    if (allLists.length === 0) {
-      toast({
-        title: "No list available",
-        description: "Please create a space with a list first to add tasks.",
-      });
-      return;
-    }
-    // Use the first available list
-    setSelectedListId(allLists[0].id);
     setCreateTaskOpen(true);
   };
 
@@ -274,8 +245,8 @@ export default function Home() {
               ) : (
                 <EmptyState
                   title="No tasks yet"
-                  description={allLists.length === 0 ? "Create a space and list first to start adding tasks" : "Create your first task to get started"}
-                  actionLabel={allLists.length === 0 ? "Create Space" : "Create Task"}
+                  description="Create your first task to get started"
+                  actionLabel="Create Task"
                   onAction={handleCreateTask}
                 />
               )}
@@ -284,13 +255,11 @@ export default function Home() {
         </div>
       </div>
 
-      {selectedListId && (
-        <CreateTaskDialog
-          open={createTaskOpen}
-          onOpenChange={setCreateTaskOpen}
-          listId={selectedListId}
-        />
-      )}
+      <CreateTaskDialog
+        open={createTaskOpen}
+        onOpenChange={setCreateTaskOpen}
+        workspaceId={workspace?.id}
+      />
 
       <CreateSpaceDialog
         open={createSpaceOpen}
