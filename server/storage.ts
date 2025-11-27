@@ -86,6 +86,7 @@ export interface IStorage {
   addWorkspaceMember(workspaceId: string, userId: string, role?: string): Promise<WorkspaceMember>;
   getWorkspaceMembers(workspaceId: string): Promise<WorkspaceMember[]>;
   removeWorkspaceMember(workspaceId: string, memberId: string): Promise<void>;
+  getOrCreateInboxList(workspaceId: string): Promise<List>;
 
   // Space operations
   createSpace(space: InsertSpace): Promise<Space>;
@@ -301,6 +302,23 @@ export class MemStorage implements IStorage {
 
   async removeWorkspaceMember(workspaceId: string, memberId: string): Promise<void> {
     this.workspaceMembers.delete(memberId);
+  }
+
+  async getOrCreateInboxList(workspaceId: string): Promise<List> {
+    const existingSpaces = await this.getWorkspaceSpaces(workspaceId);
+    const inboxSpace = existingSpaces.find(s => s.name === "Inbox");
+    
+    if (inboxSpace) {
+      const spaceLists = await this.getSpaceLists(inboxSpace.id);
+      const inboxList = spaceLists.find(l => l.name === "Tasks");
+      if (inboxList) {
+        return inboxList;
+      }
+      return await this.createList({ name: "Tasks", spaceId: inboxSpace.id });
+    }
+    
+    const newInboxSpace = await this.createSpace({ name: "Inbox", workspaceId, color: "#6366F1" });
+    return await this.createList({ name: "Tasks", spaceId: newInboxSpace.id });
   }
 
   async createSpace(spaceData: InsertSpace): Promise<Space> {
@@ -1092,6 +1110,23 @@ class DatabaseStorage implements IStorage {
     await db
       .delete(workspaceMembers)
       .where(eq(workspaceMembers.id, memberId));
+  }
+
+  async getOrCreateInboxList(workspaceId: string): Promise<List> {
+    const existingSpaces = await this.getWorkspaceSpaces(workspaceId);
+    const inboxSpace = existingSpaces.find(s => s.name === "Inbox");
+    
+    if (inboxSpace) {
+      const spaceLists = await this.getSpaceLists(inboxSpace.id);
+      const inboxList = spaceLists.find(l => l.name === "Tasks");
+      if (inboxList) {
+        return inboxList;
+      }
+      return await this.createList({ name: "Tasks", spaceId: inboxSpace.id });
+    }
+    
+    const newInboxSpace = await this.createSpace({ name: "Inbox", workspaceId, color: "#6366F1" });
+    return await this.createList({ name: "Tasks", spaceId: newInboxSpace.id });
   }
 
   // Space operations
