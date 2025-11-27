@@ -402,10 +402,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       const data = insertTaskSchema.parse(parsedBody);
-      const task = await storage.createTask(data, userId);
+      
+      let listId = data.listId;
+      
+      if (!listId) {
+        if (!data.workspaceId) {
+          const workspace = await storage.getCurrentWorkspace(userId);
+          if (!workspace) {
+            return res.status(400).json({ message: "No workspace found" });
+          }
+          const inboxList = await storage.getOrCreateInboxList(workspace.id);
+          listId = inboxList.id;
+        } else {
+          const inboxList = await storage.getOrCreateInboxList(data.workspaceId);
+          listId = inboxList.id;
+        }
+      }
+      
+      const taskData = {
+        ...data,
+        listId,
+      };
+      
+      const task = await storage.createTask(taskData as any, userId);
 
       // Broadcast task creation via WebSocket
-      broadcastToList(data.listId, {
+      broadcastToList(listId, {
         type: "task_created",
         task,
       });

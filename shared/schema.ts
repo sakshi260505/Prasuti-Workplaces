@@ -664,6 +664,9 @@ export const insertTaskSchema = createInsertSchema(tasks).pick({
   position: true,
   timeEstimate: true,
   timeSpent: true,
+}).extend({
+  listId: z.string().optional(),
+  workspaceId: z.string().optional(),
 });
 
 export const updateTaskSchema = insertTaskSchema.partial();
