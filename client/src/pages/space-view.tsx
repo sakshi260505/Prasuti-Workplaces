@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, Link } from "wouter";
 import { TopBar } from "@/components/top-bar";
@@ -5,12 +6,20 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CreateListDialog } from "@/components/create-list-dialog";
+import { CreateFolderDialog } from "@/components/create-folder-dialog";
 import { ListTodo, Folder, Plus } from "lucide-react";
 import type { SpaceWithLists } from "@shared/schema";
 
 export default function SpaceView() {
   const params = useParams();
   const spaceId = params.id as string;
+  const [createListOpen, setCreateListOpen] = useState(false);
+  const [createFolderOpen, setCreateFolderOpen] = useState(false);
+
+  const { data: workspace } = useQuery<{ id: string; name: string }>({
+    queryKey: ["/api/workspaces/current"],
+  });
 
   const { data: space, isLoading } = useQuery<SpaceWithLists>({
     queryKey: ["/api/spaces", spaceId],
@@ -43,11 +52,20 @@ export default function SpaceView() {
               </p>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" className="gap-2" data-testid="button-add-folder">
+              <Button 
+                variant="outline" 
+                className="gap-2" 
+                onClick={() => setCreateFolderOpen(true)}
+                data-testid="button-add-folder"
+              >
                 <Folder className="h-4 w-4" />
                 New Folder
               </Button>
-              <Button className="gap-2" data-testid="button-add-list">
+              <Button 
+                className="gap-2" 
+                onClick={() => setCreateListOpen(true)}
+                data-testid="button-add-list"
+              >
                 <Plus className="h-4 w-4" />
                 New List
               </Button>
@@ -66,7 +84,7 @@ export default function SpaceView() {
               title="No lists yet"
               description="Create your first list to start organizing tasks"
               actionLabel="Create List"
-              onAction={() => {}}
+              onAction={() => setCreateListOpen(true)}
             />
           ) : (
             <div className="space-y-6">
@@ -139,6 +157,23 @@ export default function SpaceView() {
           )}
         </div>
       </div>
+
+      {workspace && (
+        <>
+          <CreateListDialog
+            open={createListOpen}
+            onOpenChange={setCreateListOpen}
+            spaceId={spaceId}
+            workspaceId={workspace.id}
+          />
+          <CreateFolderDialog
+            open={createFolderOpen}
+            onOpenChange={setCreateFolderOpen}
+            spaceId={spaceId}
+            workspaceId={workspace.id}
+          />
+        </>
+      )}
     </div>
   );
 }

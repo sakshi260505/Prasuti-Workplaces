@@ -596,6 +596,24 @@ export const scheduledWorkflowsRelations = relations(scheduledWorkflows, ({ one 
   }),
 }));
 
+// Checklist items within tasks (ClickUp-like feature)
+export const taskChecklistItems = pgTable("task_checklist_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  content: text("content").notNull(),
+  isCompleted: boolean("is_completed").default(false),
+  position: integer("position").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const taskChecklistItemsRelations = relations(taskChecklistItems, ({ one }) => ({
+  task: one(tasks, {
+    fields: [taskChecklistItems.taskId],
+    references: [tasks.id],
+  }),
+}));
+
 // Activity log for tracking changes
 export const activityLog = pgTable("activity_log", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -695,6 +713,15 @@ export const insertCommentSchema = createInsertSchema(comments).pick({
   taskId: true,
 });
 
+export const insertChecklistItemSchema = createInsertSchema(taskChecklistItems).pick({
+  taskId: true,
+  content: true,
+  isCompleted: true,
+  position: true,
+});
+
+export const updateChecklistItemSchema = insertChecklistItemSchema.partial();
+
 export const insertBrainConversationSchema = createInsertSchema(brainConversations).pick({
   title: true,
   workspaceId: true,
@@ -751,6 +778,10 @@ export type CustomFieldValue = typeof customFieldValues.$inferSelect;
 export type InsertComment = z.infer<typeof insertCommentSchema>;
 export type Comment = typeof comments.$inferSelect;
 
+export type InsertChecklistItem = z.infer<typeof insertChecklistItemSchema>;
+export type UpdateChecklistItem = z.infer<typeof updateChecklistItemSchema>;
+export type ChecklistItem = typeof taskChecklistItems.$inferSelect;
+
 export type TaskDependency = typeof taskDependencies.$inferSelect;
 export type WorkspaceMember = typeof workspaceMembers.$inferSelect;
 
@@ -776,6 +807,9 @@ export type TaskWithDetails = Task & {
   subtasks?: Task[];
   comments?: (Comment & { user: User })[];
   customFieldValues?: (CustomFieldValue & { customField: CustomField })[];
+  checklistItems?: ChecklistItem[];
+  dependencies?: TaskDependency[];
+  dependentTasks?: TaskDependency[];
 };
 
 export type ListWithTasks = List & {

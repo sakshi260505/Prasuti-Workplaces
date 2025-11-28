@@ -15,6 +15,8 @@ import {
   insertCustomFieldSchema,
   insertCustomFieldValueSchema,
   insertCommentSchema,
+  insertChecklistItemSchema,
+  updateChecklistItemSchema,
   insertChatChannelSchema,
   insertChatMessageSchema,
   insertBrainConversationSchema,
@@ -548,6 +550,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error creating comment:", error);
       res.status(400).json({ message: error.message || "Failed to create comment" });
+    }
+  });
+
+  // Checklist item routes
+  app.get("/api/tasks/:id/checklist-items", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const items = await storage.getTaskChecklistItems(req.params.id);
+      res.json(items);
+    } catch (error) {
+      console.error("Error fetching checklist items:", error);
+      res.status(500).json({ message: "Failed to fetch checklist items" });
+    }
+  });
+
+  app.post("/api/tasks/:id/checklist-items", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const data = insertChecklistItemSchema.parse({ ...req.body, taskId: req.params.id });
+      const item = await storage.createChecklistItem(data);
+
+      // Broadcast via WebSocket
+      const task = await storage.getTask(req.params.id);
+      if (task) {
+        broadcastToList(task.listId, {
+          type: "checklist_item_added",
+          item,
+        });
+      }
+
+      res.json(item);
+    } catch (error: any) {
+      console.error("Error creating checklist item:", error);
+      res.status(400).json({ message: error.message || "Failed to create checklist item" });
+    }
+  });
+
+  app.patch("/api/checklist-items/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const data = updateChecklistItemSchema.parse(req.body);
+      const item = await storage.updateChecklistItem(req.params.id, data);
+      
+      if (!item) {
+        return res.status(404).json({ message: "Checklist item not found" });
+      }
+
+      // Broadcast via WebSocket
+      const task = await storage.getTask(item.taskId);
+      if (task) {
+        broadcastToList(task.listId, {
+          type: "checklist_item_updated",
+          item,
+        });
+      }
+
+      res.json(item);
+    } catch (error: any) {
+      console.error("Error updating checklist item:", error);
+      res.status(400).json({ message: error.message || "Failed to update checklist item" });
+    }
+  });
+
+  app.delete("/api/checklist-items/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      await storage.deleteChecklistItem(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting checklist item:", error);
+      res.status(500).json({ message: "Failed to delete checklist item" });
     }
   });
 

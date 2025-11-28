@@ -12,6 +12,7 @@ import {
   customFieldValues,
   comments,
   taskDependencies,
+  taskChecklistItems,
   chatChannels,
   chatChannelMembers,
   chatMessages,
@@ -43,6 +44,9 @@ import {
   type InsertCustomFieldValue,
   type Comment,
   type InsertComment,
+  type ChecklistItem,
+  type InsertChecklistItem,
+  type UpdateChecklistItem,
   type WorkspaceMember,
   type ChatChannel,
   type InsertChatChannel,
@@ -136,6 +140,14 @@ export interface IStorage {
   // Task dependency operations
   addTaskDependency(taskId: string, dependsOnTaskId: string): Promise<void>;
   removeTaskDependency(taskId: string, dependsOnTaskId: string): Promise<void>;
+  getTaskDependencies(taskId: string): Promise<{ id: string; taskId: string; dependsOnTaskId: string; createdAt: Date | null }[]>;
+  getTaskDependents(taskId: string): Promise<{ id: string; taskId: string; dependsOnTaskId: string; createdAt: Date | null }[]>;
+
+  // Checklist item operations
+  createChecklistItem(item: InsertChecklistItem): Promise<ChecklistItem>;
+  getTaskChecklistItems(taskId: string): Promise<ChecklistItem[]>;
+  updateChecklistItem(id: string, data: UpdateChecklistItem): Promise<ChecklistItem | undefined>;
+  deleteChecklistItem(id: string): Promise<void>;
 
   // Chat channel operations
   createChatChannel(channel: InsertChatChannel, createdBy: string): Promise<ChatChannel>;
@@ -217,7 +229,8 @@ export class MemStorage implements IStorage {
   private customFields: Map<string, CustomField> = new Map();
   private customFieldValues: Map<string, CustomFieldValue> = new Map();
   private comments: Map<string, Comment> = new Map();
-  private taskDependencies: Map<string, { id: string; taskId: string; dependsOnTaskId: string }> = new Map();
+  private taskDependencies: Map<string, { id: string; taskId: string; dependsOnTaskId: string; createdAt: Date | null }> = new Map();
+  private checklistItems: Map<string, ChecklistItem> = new Map();
   private chatChannels: Map<string, ChatChannel> = new Map();
   private chatChannelMembers: Map<string, ChatChannelMember> = new Map();
   private chatMessages: Map<string, ChatMessage> = new Map();
@@ -582,7 +595,7 @@ export class MemStorage implements IStorage {
 
   async addTaskDependency(taskId: string, dependsOnTaskId: string): Promise<void> {
     const id = generateId();
-    this.taskDependencies.set(id, { id, taskId, dependsOnTaskId });
+    this.taskDependencies.set(id, { id, taskId, dependsOnTaskId, createdAt: new Date() });
   }
 
   async removeTaskDependency(taskId: string, dependsOnTaskId: string): Promise<void> {
@@ -591,6 +604,49 @@ export class MemStorage implements IStorage {
     if (entry) {
       this.taskDependencies.delete(entry[0]);
     }
+  }
+
+  async getTaskDependencies(taskId: string): Promise<{ id: string; taskId: string; dependsOnTaskId: string; createdAt: Date | null }[]> {
+    return Array.from(this.taskDependencies.values())
+      .filter(td => td.taskId === taskId);
+  }
+
+  async getTaskDependents(taskId: string): Promise<{ id: string; taskId: string; dependsOnTaskId: string; createdAt: Date | null }[]> {
+    return Array.from(this.taskDependencies.values())
+      .filter(td => td.dependsOnTaskId === taskId);
+  }
+
+  async createChecklistItem(itemData: InsertChecklistItem): Promise<ChecklistItem> {
+    const id = generateId();
+    const item: ChecklistItem = {
+      id,
+      taskId: itemData.taskId,
+      content: itemData.content,
+      isCompleted: itemData.isCompleted ?? false,
+      position: itemData.position ?? 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.checklistItems.set(id, item);
+    return item;
+  }
+
+  async getTaskChecklistItems(taskId: string): Promise<ChecklistItem[]> {
+    return Array.from(this.checklistItems.values())
+      .filter(item => item.taskId === taskId)
+      .sort((a, b) => (a.position || 0) - (b.position || 0));
+  }
+
+  async updateChecklistItem(id: string, data: UpdateChecklistItem): Promise<ChecklistItem | undefined> {
+    const item = this.checklistItems.get(id);
+    if (!item) return undefined;
+    const updated = { ...item, ...data, updatedAt: new Date() };
+    this.checklistItems.set(id, updated);
+    return updated;
+  }
+
+  async deleteChecklistItem(id: string): Promise<void> {
+    this.checklistItems.delete(id);
   }
 
   async createChatChannel(channelData: InsertChatChannel, createdBy: string): Promise<ChatChannel> {
@@ -1442,6 +1498,60 @@ class DatabaseStorage implements IStorage {
           eq(taskDependencies.dependsOnTaskId, dependsOnTaskId)
         )
       );
+  }
+
+  async getTaskDependencies(taskId: string): Promise<{ id: string; taskId: string; dependsOnTaskId: string; createdAt: Date | null }[]> {
+    return await db
+      .select()
+      .from(taskDependencies)
+      .where(eq(taskDependencies.taskId, taskId));
+  }
+
+  async getTaskDependents(taskId: string): Promise<{ id: string; taskId: string; dependsOnTaskId: string; createdAt: Date | null }[]> {
+    return await db
+      .select()
+      .from(taskDependencies)
+      .where(eq(taskDependencies.dependsOnTaskId, taskId));
+  }
+
+  // Checklist item operations
+  async createChecklistItem(itemData: InsertChecklistItem): Promise<ChecklistItem> {
+    const [item] = await db
+      .insert(taskChecklistItems)
+      .values({
+        taskId: itemData.taskId,
+        content: itemData.content,
+        isCompleted: itemData.isCompleted ?? false,
+        position: itemData.position ?? 0,
+      })
+      .returning();
+    return item;
+  }
+
+  async getTaskChecklistItems(taskId: string): Promise<ChecklistItem[]> {
+    return await db
+      .select()
+      .from(taskChecklistItems)
+      .where(eq(taskChecklistItems.taskId, taskId))
+      .orderBy(asc(taskChecklistItems.position));
+  }
+
+  async updateChecklistItem(id: string, data: UpdateChecklistItem): Promise<ChecklistItem | undefined> {
+    const updateData: any = { updatedAt: new Date() };
+    if (data.content !== undefined) updateData.content = data.content;
+    if (data.isCompleted !== undefined) updateData.isCompleted = data.isCompleted;
+    if (data.position !== undefined) updateData.position = data.position;
+
+    const [item] = await db
+      .update(taskChecklistItems)
+      .set(updateData)
+      .where(eq(taskChecklistItems.id, id))
+      .returning();
+    return item || undefined;
+  }
+
+  async deleteChecklistItem(id: string): Promise<void> {
+    await db.delete(taskChecklistItems).where(eq(taskChecklistItems.id, id));
   }
 
   // Chat channel operations

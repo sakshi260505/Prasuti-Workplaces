@@ -12,12 +12,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { PriorityBadge } from "./priority-badge";
 import { StatusBadge } from "./status-badge";
-import { X, User, Calendar, Flag, Tag, Send, CalendarIcon, Clock, Play, Pause, Square, CheckCircle2 } from "lucide-react";
+import { X, User, Calendar, Flag, Tag, Send, CalendarIcon, Clock, Play, Pause, Square, CheckCircle2, CheckSquare, Plus, Trash2 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import type { TaskWithDetails, Comment, User as UserType } from "@shared/schema";
+import type { TaskWithDetails, Comment, User as UserType, ChecklistItem } from "@shared/schema";
 
 interface TaskDetailPanelProps {
   taskId: string | null;
@@ -38,6 +39,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [currentSessionTime, setCurrentSessionTime] = useState(0);
   const [baseTimeSpent, setBaseTimeSpent] = useState(0); // Track persisted time locally
+  const [newChecklistItem, setNewChecklistItem] = useState("");
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const { data: task, isLoading } = useQuery<TaskWithDetails>({
@@ -93,6 +95,68 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
       });
     },
   });
+
+  // Checklist items query and mutations
+  const { data: checklistItems = [] } = useQuery<ChecklistItem[]>({
+    queryKey: ["/api/tasks", taskId, "checklist-items"],
+    enabled: !!taskId && open,
+  });
+
+  const addChecklistItemMutation = useMutation({
+    mutationFn: async (content: string) => {
+      const position = checklistItems.length;
+      return await apiRequest("POST", `/api/tasks/${taskId}/checklist-items`, { content, position });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks", taskId, "checklist-items"] });
+      setNewChecklistItem("");
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateChecklistItemMutation = useMutation({
+    mutationFn: async ({ id, ...data }: { id: string; isCompleted?: boolean; content?: string }) => {
+      return await apiRequest("PATCH", `/api/checklist-items/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks", taskId, "checklist-items"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteChecklistItemMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/checklist-items/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks", taskId, "checklist-items"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAddChecklistItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newChecklistItem.trim()) return;
+    addChecklistItemMutation.mutate(newChecklistItem.trim());
+  };
 
   const handleAddComment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -590,6 +654,91 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                     </div>
                   </>
                 )}
+
+                <Separator />
+
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-medium">
+                    <CheckSquare className="h-3.5 w-3.5" />
+                    <span>Checklist</span>
+                    {checklistItems.length > 0 && (
+                      <span className="text-muted-foreground font-normal">
+                        ({checklistItems.filter(item => item.isCompleted).length}/{checklistItems.length})
+                      </span>
+                    )}
+                  </div>
+
+                  {checklistItems.length > 0 && (
+                    <div className="space-y-1">
+                      {checklistItems.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex items-center gap-2 group p-1.5 rounded hover-elevate border border-border"
+                          data-testid={`checklist-item-${item.id}`}
+                        >
+                          <Checkbox
+                            checked={item.isCompleted}
+                            onCheckedChange={(checked) => {
+                              updateChecklistItemMutation.mutate({
+                                id: item.id,
+                                isCompleted: checked as boolean,
+                              });
+                            }}
+                            data-testid={`checkbox-checklist-${item.id}`}
+                          />
+                          <span
+                            className={`flex-1 text-xs ${item.isCompleted ? "line-through text-muted-foreground" : ""}`}
+                          >
+                            {item.content}
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => deleteChecklistItemMutation.mutate(item.id)}
+                            data-testid={`button-delete-checklist-${item.id}`}
+                          >
+                            <Trash2 className="h-3 w-3 text-muted-foreground" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleAddChecklistItem} className="flex gap-1.5">
+                    <Input
+                      placeholder="Add checklist item..."
+                      value={newChecklistItem}
+                      onChange={(e) => setNewChecklistItem(e.target.value)}
+                      className="h-7 text-xs"
+                      data-testid="input-new-checklist-item"
+                    />
+                    <Button
+                      type="submit"
+                      size="icon"
+                      className="h-7 w-7"
+                      disabled={!newChecklistItem.trim() || addChecklistItemMutation.isPending}
+                      data-testid="button-add-checklist-item"
+                    >
+                      <Plus className="h-3 w-3" />
+                    </Button>
+                  </form>
+
+                  {checklistItems.length > 0 && (
+                    <div className="pt-1">
+                      <div className="flex justify-between text-[10px] text-muted-foreground mb-0.5">
+                        <span>Progress</span>
+                        <span>{Math.round((checklistItems.filter(item => item.isCompleted).length / checklistItems.length) * 100)}%</span>
+                      </div>
+                      <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-green-500 transition-all"
+                          style={{ width: `${(checklistItems.filter(item => item.isCompleted).length / checklistItems.length) * 100}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
               </TabsContent>
 
               <TabsContent
