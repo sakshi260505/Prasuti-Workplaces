@@ -184,6 +184,67 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/workspaces/:id/all-tasks", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const workspaceId = req.params.id;
+      const spaces = await storage.getWorkspaceSpaces(workspaceId);
+      const allTasks: any[] = [];
+
+      for (const space of spaces) {
+        const spaceLists = await storage.getSpaceLists(space.id);
+        const folders = await storage.getSpaceFolders(space.id);
+        
+        for (const folder of folders) {
+          const folderLists = await storage.getFolderLists(folder.id);
+          spaceLists.push(...folderLists);
+        }
+
+        for (const list of spaceLists) {
+          const tasks = await storage.getListTasks(list.id);
+          
+          for (const task of tasks) {
+            const [assignee, creator, taskComments, checklistItems] = await Promise.all([
+              task.assigneeId ? storage.getUser(task.assigneeId) : null,
+              storage.getUser(task.creatorId),
+              storage.getTaskComments(task.id),
+              storage.getTaskChecklistItems(task.id),
+            ]);
+
+            const commentsWithUsers = await Promise.all(
+              taskComments.map(async (comment) => {
+                const user = await storage.getUser(comment.userId);
+                return { ...comment, user };
+              })
+            );
+
+            const subtasks = tasks.filter((t) => t.parentTaskId === task.id);
+
+            allTasks.push({
+              ...task,
+              assignee,
+              creator,
+              comments: commentsWithUsers,
+              checklistItems,
+              subtasks,
+              listName: list.name,
+              spaceName: space.name,
+            });
+          }
+        }
+      }
+
+      res.json(allTasks);
+    } catch (error) {
+      console.error("Error fetching all workspace tasks:", error);
+      res.status(500).json({ message: "Failed to fetch tasks" });
+    }
+  });
+
   app.get("/api/workspaces/:id/recent-activity", isAuthenticated, async (req: AuthRequest, res) => {
     try {
       const userId = req.user?.claims?.sub;

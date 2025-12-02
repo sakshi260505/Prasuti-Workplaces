@@ -11,6 +11,7 @@ import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import Home from "@/pages/home";
 import Inbox from "@/pages/inbox";
+import Tasks from "@/pages/tasks";
 import ListView from "@/pages/list-view";
 import SpaceView from "@/pages/space-view";
 import Chat from "@/pages/chat";
@@ -39,6 +40,7 @@ function Router() {
         <>
           <Route path="/" component={Home} />
           <Route path="/inbox" component={Inbox} />
+          <Route path="/tasks" component={Tasks} />
           <Route path="/chat/:id?" component={Chat} />
           <Route path="/brain/:id?" component={Brain} />
           <Route path="/goals" component={Goals} />

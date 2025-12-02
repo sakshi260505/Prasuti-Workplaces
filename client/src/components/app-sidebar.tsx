@@ -158,6 +158,23 @@ export function AppSidebar() {
             <SidebarMenuItem>
               <Tooltip>
                 <TooltipTrigger asChild>
+                  <SidebarMenuButton asChild data-active={location === "/tasks"}>
+                    <Link href="/tasks">
+                      <a className="flex items-center gap-2" data-testid="link-tasks">
+                        <CheckSquare className="h-4 w-4" />
+                        <span className="group-data-[collapsible=icon]:hidden">Tasks</span>
+                      </a>
+                    </Link>
+                  </SidebarMenuButton>
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  Tasks
+                </TooltipContent>
+              </Tooltip>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <Tooltip>
+                <TooltipTrigger asChild>
                   <SidebarMenuButton asChild data-active={location.startsWith("/chat")}>
                     <Link href="/chat">
                       <a className="flex items-center gap-2" data-testid="link-chat">
