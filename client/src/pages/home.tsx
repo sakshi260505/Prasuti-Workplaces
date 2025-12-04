@@ -15,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { CreateTaskDialog } from "@/components/create-task-dialog";
 import { CreateSpaceDialog } from "@/components/create-space-dialog";
 import { TaskDetailPanel } from "@/components/task-detail-panel";
+import { DailyCallCard } from "@/components/daily-call-card";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -645,6 +646,8 @@ export default function Home() {
             </motion.div>
 
             <motion.div variants={itemVariants} className="space-y-6">
+              <DailyCallCard />
+              
               <Card className="overflow-hidden">
                 <div className="p-4 border-b border-border flex items-center gap-2">
                   <BarChart3 className="h-5 w-5 text-primary" />
