@@ -124,6 +124,14 @@ export const taskTags = pgTable("task_tags", {
   tagId: varchar("tag_id").notNull().references(() => tags.id, { onDelete: "cascade" }),
 });
 
+// Task-Assignees relationship (multiple assignees per task)
+export const taskAssignees = pgTable("task_assignees", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Custom fields definition
 export const customFields = pgTable("custom_fields", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -390,6 +398,7 @@ export const tasksRelations = relations(tasks, ({ one, many }) => ({
     references: [users.id],
     relationName: "creator",
   }),
+  assignees: many(taskAssignees),
   tags: many(taskTags),
   customFieldValues: many(customFieldValues),
   comments: many(comments),
@@ -413,6 +422,17 @@ export const taskTagsRelations = relations(taskTags, ({ one }) => ({
   tag: one(tags, {
     fields: [taskTags.tagId],
     references: [tags.id],
+  }),
+}));
+
+export const taskAssigneesRelations = relations(taskAssignees, ({ one }) => ({
+  task: one(tasks, {
+    fields: [taskAssignees.taskId],
+    references: [tasks.id],
+  }),
+  user: one(users, {
+    fields: [taskAssignees.userId],
+    references: [users.id],
   }),
 }));
 
@@ -685,6 +705,7 @@ export const insertTaskSchema = createInsertSchema(tasks).pick({
 }).extend({
   listId: z.string().optional(),
   workspaceId: z.string().optional(),
+  assigneeIds: z.array(z.string()).optional(),
 });
 
 export const updateTaskSchema = insertTaskSchema.partial();
@@ -711,6 +732,11 @@ export const insertCustomFieldValueSchema = createInsertSchema(customFieldValues
 export const insertCommentSchema = createInsertSchema(comments).pick({
   content: true,
   taskId: true,
+});
+
+export const insertTaskAssigneeSchema = createInsertSchema(taskAssignees).pick({
+  taskId: true,
+  userId: true,
 });
 
 export const insertChecklistItemSchema = createInsertSchema(taskChecklistItems).pick({
@@ -785,6 +811,9 @@ export type ChecklistItem = typeof taskChecklistItems.$inferSelect;
 export type TaskDependency = typeof taskDependencies.$inferSelect;
 export type WorkspaceMember = typeof workspaceMembers.$inferSelect;
 
+export type InsertTaskAssignee = z.infer<typeof insertTaskAssigneeSchema>;
+export type TaskAssignee = typeof taskAssignees.$inferSelect;
+
 export type InsertBrainConversation = z.infer<typeof insertBrainConversationSchema>;
 export type BrainConversation = typeof brainConversations.$inferSelect;
 
@@ -802,6 +831,7 @@ export type ChatMessage = typeof chatMessages.$inferSelect;
 // Extended types with relations for frontend use
 export type TaskWithDetails = Task & {
   assignee?: User | null;
+  assignees?: (TaskAssignee & { user: User })[];
   creator: User;
   tags?: (Tag & { taskTags: any })[];
   subtasks?: Task[];

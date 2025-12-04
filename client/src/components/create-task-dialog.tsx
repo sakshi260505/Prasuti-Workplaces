@@ -7,13 +7,17 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar as CalendarIcon } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Calendar as CalendarIcon, Users, X } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { InsertTask } from "@shared/schema";
+import type { InsertTask, User, WorkspaceMember } from "@shared/schema";
 
 interface CreateTaskDialogProps {
   open: boolean;
@@ -29,15 +33,28 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<"urgent" | "high" | "normal" | "low">("normal");
+  const [status, setStatus] = useState<"todo" | "in_progress" | "review" | "done">("todo");
   const [dueDate, setDueDate] = useState<Date>();
   const [timeEstimate, setTimeEstimate] = useState<string>("");
+  const [selectedAssignees, setSelectedAssignees] = useState<string[]>([]);
+  const [assigneesOpen, setAssigneesOpen] = useState(false);
+
+  const { data: currentWorkspace } = useQuery<{ id: string; name: string }>({
+    queryKey: ["/api/workspaces/current"],
+  });
+
+  const effectiveWorkspaceId = workspaceId || currentWorkspace?.id;
+
+  const { data: membersData = [] } = useQuery<(WorkspaceMember & { user: User })[]>({
+    queryKey: ["/api/workspaces", effectiveWorkspaceId, "members"],
+    enabled: !!effectiveWorkspaceId && open,
+  });
 
   const createTaskMutation = useMutation({
-    mutationFn: async (data: InsertTask) => {
+    mutationFn: async (data: InsertTask & { assigneeIds?: string[] }) => {
       return await apiRequest("POST", "/api/tasks", data);
     },
     onSuccess: () => {
-      // Invalidate all task-related queries to update across the app
       if (listId) {
         queryClient.invalidateQueries({ queryKey: ["/api/lists", listId, "tasks"] });
       }
@@ -64,8 +81,10 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
     setName("");
     setDescription("");
     setPriority("normal");
+    setStatus("todo");
     setDueDate(undefined);
     setTimeEstimate("");
+    setSelectedAssignees([]);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -76,18 +95,44 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
       name: name.trim(),
       description: description.trim() || undefined,
       listId,
-      workspaceId,
+      workspaceId: effectiveWorkspaceId,
       parentTaskId,
       priority,
+      status,
       dueDate: dueDate as any,
       timeEstimate: timeEstimate ? parseInt(timeEstimate) : undefined,
-      status: "todo",
+      assigneeIds: selectedAssignees.length > 0 ? selectedAssignees : undefined,
     });
   };
 
+  const toggleAssignee = (userId: string) => {
+    setSelectedAssignees((prev) =>
+      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
+    );
+  };
+
+  const removeAssignee = (userId: string) => {
+    setSelectedAssignees((prev) => prev.filter((id) => id !== userId));
+  };
+
+  const getInitials = (user: User) => {
+    const first = user.firstName?.[0] || "";
+    const last = user.lastName?.[0] || "";
+    return (first + last) || user.email?.[0]?.toUpperCase() || "U";
+  };
+
+  const getUserName = (user: User) => {
+    if (user.firstName || user.lastName) {
+      return `${user.firstName || ""} ${user.lastName || ""}`.trim();
+    }
+    return user.email || "Unknown User";
+  };
+
+  const selectedUsers = membersData.filter((m) => selectedAssignees.includes(m.userId));
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]" data-testid="dialog-create-task">
+      <DialogContent className="sm:max-w-[550px]" data-testid="dialog-create-task">
         <DialogHeader>
           <DialogTitle>{parentTaskId ? "Create Subtask" : "Create Task"}</DialogTitle>
         </DialogHeader>
@@ -134,6 +179,50 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
             </div>
 
             <div className="space-y-2">
+              <Label htmlFor="task-status">Status</Label>
+              <Select value={status} onValueChange={(value: any) => setStatus(value)}>
+                <SelectTrigger id="task-status" data-testid="select-task-status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todo">To Do</SelectItem>
+                  <SelectItem value="in_progress">In Progress</SelectItem>
+                  <SelectItem value="review">Review</SelectItem>
+                  <SelectItem value="done">Done</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Due Date</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      "w-full justify-start text-left font-normal",
+                      !dueDate && "text-muted-foreground"
+                    )}
+                    data-testid="button-select-due-date"
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {dueDate ? format(dueDate, "PPP") : "Pick a date"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={dueDate}
+                    onSelect={setDueDate}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+
+            <div className="space-y-2">
               <Label htmlFor="task-time-estimate">Time Estimate (min)</Label>
               <Input
                 id="task-time-estimate"
@@ -148,30 +237,84 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
           </div>
 
           <div className="space-y-2">
-            <Label>Due Date</Label>
-            <Popover>
+            <Label>Assignees</Label>
+            <Popover open={assigneesOpen} onOpenChange={setAssigneesOpen}>
               <PopoverTrigger asChild>
                 <Button
                   variant="outline"
                   className={cn(
                     "w-full justify-start text-left font-normal",
-                    !dueDate && "text-muted-foreground"
+                    selectedAssignees.length === 0 && "text-muted-foreground"
                   )}
-                  data-testid="button-select-due-date"
+                  data-testid="button-select-assignees"
                 >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {dueDate ? format(dueDate, "PPP") : "Pick a date"}
+                  <Users className="mr-2 h-4 w-4" />
+                  {selectedAssignees.length > 0
+                    ? `${selectedAssignees.length} assignee${selectedAssignees.length > 1 ? "s" : ""} selected`
+                    : "Select assignees"}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={dueDate}
-                  onSelect={setDueDate}
-                  initialFocus
-                />
+              <PopoverContent className="w-80 p-0" align="start">
+                <ScrollArea className="h-64">
+                  <div className="p-2 space-y-1">
+                    {membersData.length === 0 ? (
+                      <p className="text-sm text-muted-foreground p-2">No members found</p>
+                    ) : (
+                      membersData.map((member) => (
+                        <div
+                          key={member.userId}
+                          className="flex items-center gap-2 p-2 rounded-md hover-elevate cursor-pointer"
+                          onClick={() => toggleAssignee(member.userId)}
+                          data-testid={`assignee-option-${member.userId}`}
+                        >
+                          <Checkbox
+                            checked={selectedAssignees.includes(member.userId)}
+                            onCheckedChange={() => toggleAssignee(member.userId)}
+                          />
+                          <Avatar className="h-6 w-6">
+                            <AvatarImage src={member.user?.profileImageUrl || ""} />
+                            <AvatarFallback className="text-xs">
+                              {getInitials(member.user)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="text-sm flex-1 truncate">
+                            {getUserName(member.user)}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </ScrollArea>
               </PopoverContent>
             </Popover>
+
+            {selectedUsers.length > 0 && (
+              <div className="flex flex-wrap gap-1 mt-2">
+                {selectedUsers.map((member) => (
+                  <Badge
+                    key={member.userId}
+                    variant="secondary"
+                    className="gap-1"
+                    data-testid={`selected-assignee-${member.userId}`}
+                  >
+                    <Avatar className="h-4 w-4">
+                      <AvatarImage src={member.user?.profileImageUrl || ""} />
+                      <AvatarFallback className="text-[10px]">
+                        {getInitials(member.user)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="text-xs">{getUserName(member.user)}</span>
+                    <X
+                      className="h-3 w-3 cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeAssignee(member.userId);
+                      }}
+                    />
+                  </Badge>
+                ))}
+              </div>
+            )}
           </div>
 
           <DialogFooter>

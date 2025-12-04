@@ -8,6 +8,7 @@ import {
   tasks,
   tags,
   taskTags,
+  taskAssignees,
   customFields,
   customFieldValues,
   comments,
@@ -69,9 +70,10 @@ import {
   type TaskExecution,
   type ScheduledWorkflow,
   type InsertScheduledWorkflow,
+  type TaskAssignee,
 } from "@shared/schema";
 import { db, hasDatabaseUrl } from "./db";
-import { eq, and, desc, asc, inArray } from "drizzle-orm";
+import { eq, and, desc, asc, inArray, or, sql } from "drizzle-orm";
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -148,6 +150,12 @@ export interface IStorage {
   getTaskChecklistItems(taskId: string): Promise<ChecklistItem[]>;
   updateChecklistItem(id: string, data: UpdateChecklistItem): Promise<ChecklistItem | undefined>;
   deleteChecklistItem(id: string): Promise<void>;
+
+  // Task assignee operations
+  addTaskAssignee(taskId: string, userId: string): Promise<TaskAssignee>;
+  removeTaskAssignee(taskId: string, userId: string): Promise<void>;
+  getTaskAssignees(taskId: string): Promise<TaskAssignee[]>;
+  setTaskAssignees(taskId: string, userIds: string[]): Promise<TaskAssignee[]>;
 
   // Chat channel operations
   createChatChannel(channel: InsertChatChannel, createdBy: string): Promise<ChatChannel>;
@@ -226,6 +234,7 @@ export class MemStorage implements IStorage {
   private tasks: Map<string, Task> = new Map();
   private tags: Map<string, Tag> = new Map();
   private taskTags: Map<string, { id: string; taskId: string; tagId: string }> = new Map();
+  private taskAssigneesMap: Map<string, TaskAssignee> = new Map();
   private customFields: Map<string, CustomField> = new Map();
   private customFieldValues: Map<string, CustomFieldValue> = new Map();
   private comments: Map<string, Comment> = new Map();
@@ -472,8 +481,16 @@ export class MemStorage implements IStorage {
       .filter(l => l.spaceId && spaceIds.includes(l.spaceId));
     const listIds = allLists.map(l => l.id);
     
+    // Get tasks where user is in taskAssignees junction table or is the legacy assigneeId
+    const taskAssigneeEntries = Array.from(this.taskAssignees.values())
+      .filter(ta => ta.userId === userId);
+    const taskIdsFromAssignees = taskAssigneeEntries.map(ta => ta.taskId);
+    
     return Array.from(this.tasks.values())
-      .filter(t => t.assigneeId === userId && listIds.includes(t.listId))
+      .filter(t => 
+        listIds.includes(t.listId) && 
+        (t.assigneeId === userId || taskIdsFromAssignees.includes(t.id))
+      )
       .sort((a, b) => b.createdAt!.getTime() - a.createdAt!.getTime());
   }
 
@@ -647,6 +664,44 @@ export class MemStorage implements IStorage {
 
   async deleteChecklistItem(id: string): Promise<void> {
     this.checklistItems.delete(id);
+  }
+
+  async addTaskAssignee(taskId: string, userId: string): Promise<TaskAssignee> {
+    const id = generateId();
+    const assignee: TaskAssignee = {
+      id,
+      taskId,
+      userId,
+      createdAt: new Date(),
+    };
+    this.taskAssigneesMap.set(id, assignee);
+    return assignee;
+  }
+
+  async removeTaskAssignee(taskId: string, userId: string): Promise<void> {
+    const entry = Array.from(this.taskAssigneesMap.entries())
+      .find(([_, a]) => a.taskId === taskId && a.userId === userId);
+    if (entry) {
+      this.taskAssigneesMap.delete(entry[0]);
+    }
+  }
+
+  async getTaskAssignees(taskId: string): Promise<TaskAssignee[]> {
+    return Array.from(this.taskAssigneesMap.values())
+      .filter(a => a.taskId === taskId);
+  }
+
+  async setTaskAssignees(taskId: string, userIds: string[]): Promise<TaskAssignee[]> {
+    const currentAssignees = await this.getTaskAssignees(taskId);
+    for (const assignee of currentAssignees) {
+      this.taskAssigneesMap.delete(assignee.id);
+    }
+    const newAssignees: TaskAssignee[] = [];
+    for (const userId of userIds) {
+      const assignee = await this.addTaskAssignee(taskId, userId);
+      newAssignees.push(assignee);
+    }
+    return newAssignees;
   }
 
   async createChatChannel(channelData: InsertChatChannel, createdBy: string): Promise<ChatChannel> {
@@ -1345,11 +1400,27 @@ class DatabaseStorage implements IStorage {
 
     const listIds = allLists.map((l) => l.id);
 
-    // Get tasks assigned to user in those lists
+    // Get task IDs where user is assigned via junction table
+    const assignedTaskIds = await db
+      .select({ taskId: taskAssignees.taskId })
+      .from(taskAssignees)
+      .where(eq(taskAssignees.userId, userId));
+    
+    const taskIdsFromAssignees = assignedTaskIds.map((a) => a.taskId);
+
+    // Get tasks where user is in taskAssignees junction table or is the legacy assigneeId
     return await db
       .select()
       .from(tasks)
-      .where(and(eq(tasks.assigneeId, userId), inArray(tasks.listId, listIds)))
+      .where(
+        and(
+          inArray(tasks.listId, listIds),
+          or(
+            eq(tasks.assigneeId, userId),
+            taskIdsFromAssignees.length > 0 ? inArray(tasks.id, taskIdsFromAssignees) : sql`false`
+          )
+        )
+      )
       .orderBy(desc(tasks.createdAt));
   }
 
@@ -1552,6 +1623,38 @@ class DatabaseStorage implements IStorage {
 
   async deleteChecklistItem(id: string): Promise<void> {
     await db.delete(taskChecklistItems).where(eq(taskChecklistItems.id, id));
+  }
+
+  // Task assignee operations
+  async addTaskAssignee(taskId: string, userId: string): Promise<TaskAssignee> {
+    const [assignee] = await db
+      .insert(taskAssignees)
+      .values({ taskId, userId })
+      .returning();
+    return assignee;
+  }
+
+  async removeTaskAssignee(taskId: string, userId: string): Promise<void> {
+    await db
+      .delete(taskAssignees)
+      .where(and(eq(taskAssignees.taskId, taskId), eq(taskAssignees.userId, userId)));
+  }
+
+  async getTaskAssignees(taskId: string): Promise<TaskAssignee[]> {
+    return await db
+      .select()
+      .from(taskAssignees)
+      .where(eq(taskAssignees.taskId, taskId));
+  }
+
+  async setTaskAssignees(taskId: string, userIds: string[]): Promise<TaskAssignee[]> {
+    await db.delete(taskAssignees).where(eq(taskAssignees.taskId, taskId));
+    if (userIds.length === 0) return [];
+    const newAssignees = await db
+      .insert(taskAssignees)
+      .values(userIds.map(userId => ({ taskId, userId })))
+      .returning();
+    return newAssignees;
   }
 
   // Chat channel operations

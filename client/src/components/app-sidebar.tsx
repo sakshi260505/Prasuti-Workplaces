@@ -20,6 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Badge } from "@/components/ui/badge";
 import {
   ChevronDown,
   ChevronRight,
@@ -36,6 +37,8 @@ import {
   Sparkles,
   Target,
   Zap,
+  Circle,
+  Clock,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
@@ -43,12 +46,28 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { CreateSpaceDialog } from "@/components/create-space-dialog";
 import { CreateFolderDialog } from "@/components/create-folder-dialog";
 import { CreateListDialog } from "@/components/create-list-dialog";
-import type { Space, Folder as FolderType, List, User } from "@shared/schema";
+import { CreateTaskDialog } from "@/components/create-task-dialog";
+import type { Space, Folder as FolderType, List, User, Task } from "@shared/schema";
+import { format } from "date-fns";
 
 interface SpaceWithDetails extends Space {
   folders?: (FolderType & { lists?: List[] })[];
   lists?: List[];
 }
+
+const priorityColors: Record<string, string> = {
+  urgent: "text-red-500",
+  high: "text-orange-500",
+  normal: "text-blue-500",
+  low: "text-gray-400",
+};
+
+const statusIcons: Record<string, string> = {
+  todo: "border-gray-400",
+  in_progress: "border-blue-500",
+  review: "border-yellow-500",
+  done: "border-green-500 bg-green-500",
+};
 
 export function AppSidebar() {
   const { user } = useAuth();
@@ -56,12 +75,14 @@ export function AppSidebar() {
   const [location] = useLocation();
   const [expandedSpaces, setExpandedSpaces] = useState<Set<string>>(new Set());
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
+  const [tasksExpanded, setTasksExpanded] = useState(true);
   const [createSpaceOpen, setCreateSpaceOpen] = useState(false);
   const [createFolderOpen, setCreateFolderOpen] = useState(false);
   const [createFolderSpaceId, setCreateFolderSpaceId] = useState<string>("");
   const [createListOpen, setCreateListOpen] = useState(false);
   const [createListSpaceId, setCreateListSpaceId] = useState<string | undefined>();
   const [createListFolderId, setCreateListFolderId] = useState<string | undefined>();
+  const [createTaskOpen, setCreateTaskOpen] = useState(false);
 
   const { data: workspace } = useQuery<{ id: string; name: string }>({
     queryKey: ["/api/workspaces/current"],
@@ -69,6 +90,11 @@ export function AppSidebar() {
 
   const { data: spaces = [] } = useQuery<SpaceWithDetails[]>({
     queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "spaces"],
+    enabled: !!workspace,
+  });
+
+  const { data: myTasks = [] } = useQuery<Task[]>({
+    queryKey: ["/api/workspaces", workspace?.id, "my-tasks"],
     enabled: !!workspace,
   });
 
@@ -102,6 +128,8 @@ export function AppSidebar() {
     const last = userParam.lastName?.[0] || "";
     return (first + last) || userParam.email?.[0]?.toUpperCase() || "U";
   };
+
+  const pendingTasks = myTasks.filter((t) => t.status !== "done").slice(0, 10);
 
   return (
     <Sidebar collapsible="icon">
@@ -445,6 +473,87 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+          <Collapsible open={tasksExpanded} onOpenChange={setTasksExpanded}>
+            <SidebarGroupLabel className="flex items-center justify-between">
+              <CollapsibleTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-5 p-0 gap-1 font-semibold text-xs uppercase tracking-widest text-sidebar-foreground/70 hover:text-sidebar-foreground"
+                  data-testid="button-toggle-tasks-section"
+                >
+                  {tasksExpanded ? (
+                    <ChevronDown className="h-3 w-3" />
+                  ) : (
+                    <ChevronRight className="h-3 w-3" />
+                  )}
+                  <span>My Tasks</span>
+                  {pendingTasks.length > 0 && (
+                    <Badge variant="secondary" className="ml-1 h-4 px-1 text-[10px]">
+                      {pendingTasks.length}
+                    </Badge>
+                  )}
+                </Button>
+              </CollapsibleTrigger>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-5 w-5"
+                onClick={() => setCreateTaskOpen(true)}
+                data-testid="button-add-task"
+              >
+                <Plus className="h-3 w-3" />
+              </Button>
+            </SidebarGroupLabel>
+            <CollapsibleContent>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {pendingTasks.length === 0 ? (
+                    <SidebarMenuItem>
+                      <p className="text-xs text-muted-foreground px-2 py-1">No pending tasks</p>
+                    </SidebarMenuItem>
+                  ) : (
+                    pendingTasks.map((task) => (
+                      <SidebarMenuItem key={task.id}>
+                        <SidebarMenuButton asChild>
+                          <Link href={`/tasks?task=${task.id}`}>
+                            <a className="flex items-center gap-2 w-full" data-testid={`link-task-${task.id}`}>
+                              <Circle
+                                className={`h-3 w-3 shrink-0 border-2 rounded-full ${statusIcons[task.status]}`}
+                              />
+                              <span className={`flex-1 truncate text-xs ${priorityColors[task.priority || 'normal']}`}>
+                                {task.name}
+                              </span>
+                              {task.dueDate && (
+                                <span className="text-[10px] text-muted-foreground shrink-0 flex items-center gap-0.5">
+                                  <Clock className="h-2.5 w-2.5" />
+                                  {format(new Date(task.dueDate), "MMM d")}
+                                </span>
+                              )}
+                            </a>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    ))
+                  )}
+                  {myTasks.length > 10 && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <Link href="/tasks">
+                          <a className="text-xs text-muted-foreground hover:text-foreground" data-testid="link-view-all-tasks">
+                            View all {myTasks.length} tasks
+                          </a>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </CollapsibleContent>
+          </Collapsible>
+        </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border p-2">
@@ -501,6 +610,11 @@ export function AppSidebar() {
             onOpenChange={setCreateListOpen}
             spaceId={createListSpaceId}
             folderId={createListFolderId}
+            workspaceId={workspace.id}
+          />
+          <CreateTaskDialog
+            open={createTaskOpen}
+            onOpenChange={setCreateTaskOpen}
             workspaceId={workspace.id}
           />
         </>

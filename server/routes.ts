@@ -489,6 +489,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const task = await storage.createTask(taskData as any, userId);
 
+      // Handle multiple assignees if provided
+      const assigneeIds = data.assigneeIds || req.body.assigneeIds;
+      if (assigneeIds && Array.isArray(assigneeIds) && assigneeIds.length > 0) {
+        await storage.setTaskAssignees(task.id, assigneeIds);
+      }
+
       // Broadcast task creation via WebSocket
       broadcastToList(listId, {
         type: "task_created",
@@ -581,6 +587,76 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting task:", error);
       res.status(500).json({ message: "Failed to delete task" });
+    }
+  });
+
+  // Task assignees routes
+  app.get("/api/tasks/:id/assignees", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const assignees = await storage.getTaskAssignees(req.params.id);
+      const assigneesWithUsers = await Promise.all(
+        assignees.map(async (assignee) => {
+          const user = await storage.getUser(assignee.userId);
+          return { ...assignee, user };
+        })
+      );
+      res.json(assigneesWithUsers);
+    } catch (error) {
+      console.error("Error fetching task assignees:", error);
+      res.status(500).json({ message: "Failed to fetch task assignees" });
+    }
+  });
+
+  app.post("/api/tasks/:id/assignees", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const { userIds } = req.body;
+      if (!Array.isArray(userIds)) {
+        return res.status(400).json({ message: "userIds must be an array" });
+      }
+      
+      const assignees = await storage.setTaskAssignees(req.params.id, userIds);
+      const assigneesWithUsers = await Promise.all(
+        assignees.map(async (assignee) => {
+          const user = await storage.getUser(assignee.userId);
+          return { ...assignee, user };
+        })
+      );
+
+      // Broadcast via WebSocket
+      const task = await storage.getTask(req.params.id);
+      if (task) {
+        broadcastToList(task.listId, {
+          type: "task_assignees_updated",
+          taskId: req.params.id,
+          assignees: assigneesWithUsers,
+        });
+      }
+
+      res.json(assigneesWithUsers);
+    } catch (error: any) {
+      console.error("Error updating task assignees:", error);
+      res.status(400).json({ message: error.message || "Failed to update task assignees" });
+    }
+  });
+
+  app.delete("/api/tasks/:id/assignees/:userId", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      await storage.removeTaskAssignee(req.params.id, req.params.userId);
+      
+      // Broadcast via WebSocket
+      const task = await storage.getTask(req.params.id);
+      if (task) {
+        broadcastToList(task.listId, {
+          type: "task_assignee_removed",
+          taskId: req.params.id,
+          userId: req.params.userId,
+        });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing task assignee:", error);
+      res.status(500).json({ message: "Failed to remove task assignee" });
     }
   });
 
