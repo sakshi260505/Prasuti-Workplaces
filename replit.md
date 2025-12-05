@@ -118,6 +118,11 @@ Both MemStorage and DatabaseStorage use identical defaults to ensure consistent 
 
 ## Recent Changes
 
+### 2024-12-05 (Session 4)
+- ✅ Fixed `/api/workspaces/:id/my-tasks` endpoint - now returns enriched task data with assignee, creator, comments, checklistItems, subtasks (was causing Inbox page display issues)
+- ✅ Fixed `/api/workspaces/:id/recent-activity` endpoint - now shows all workspace activity instead of only user-assigned tasks
+- Note: Future optimization could extract shared task enrichment helper across my-tasks, all-tasks, and recent-activity endpoints
+
 ### 2024-11-15 (Session 3)
 - ✅ Implemented complete chat feature with database schema, API routes, and UI
 - ✅ Added WebSocket support for real-time chat messaging
