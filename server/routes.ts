@@ -4,6 +4,12 @@ import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { formatDistanceToNow } from "date-fns";
+import OpenAI from "openai";
+
+// the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+const openai = process.env.OPENAI_API_KEY 
+  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  : null;
 import {
   insertWorkspaceSchema,
   insertSpaceSchema,
@@ -1124,8 +1130,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Access denied - not your conversation" });
       }
 
-      const message = await storage.createBrainMessage(data);
-      res.json(message);
+      // Save the user message
+      const userMessage = await storage.createBrainMessage(data);
+
+      // If this is a user message and OpenAI is configured, generate AI response
+      if (data.role === "user" && openai) {
+        try {
+          // Get conversation history for context
+          const messages = await storage.getConversationMessages(data.conversationId);
+          
+          // Build message history for OpenAI
+          const chatHistory = messages.map(m => ({
+            role: m.role as "user" | "assistant",
+            content: m.content,
+          }));
+
+          // Generate AI response
+          const completion = await openai.chat.completions.create({
+            model: "gpt-5",
+            messages: [
+              {
+                role: "system",
+                content: "You are Brain, an intelligent AI assistant for a task management application. Help users with their questions about productivity, task organization, project management, and general inquiries. Be helpful, concise, and professional."
+              },
+              ...chatHistory
+            ],
+            max_completion_tokens: 2048,
+          });
+
+          const aiContent = completion.choices[0]?.message?.content || "I apologize, but I couldn't generate a response.";
+
+          // Save the AI response
+          await storage.createBrainMessage({
+            conversationId: data.conversationId,
+            role: "assistant",
+            content: aiContent,
+          });
+        } catch (aiError: any) {
+          console.error("Error generating AI response:", aiError);
+          // Save an error message as AI response
+          await storage.createBrainMessage({
+            conversationId: data.conversationId,
+            role: "assistant",
+            content: "I apologize, but I encountered an error processing your request. Please try again.",
+          });
+        }
+      } else if (data.role === "user" && !openai) {
+        // OpenAI not configured - save a placeholder response
+        await storage.createBrainMessage({
+          conversationId: data.conversationId,
+          role: "assistant",
+          content: "AI responses are not currently available. Please configure the OpenAI API key to enable Brain AI features.",
+        });
+      }
+
+      res.json(userMessage);
     } catch (error: any) {
       console.error("Error creating brain message:", error);
       res.status(400).json({ message: error.message || "Failed to create message" });

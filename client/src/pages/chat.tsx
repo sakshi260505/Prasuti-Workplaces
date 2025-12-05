@@ -71,28 +71,56 @@ export default function Chat() {
   useEffect(() => {
     if (!channelId) return;
 
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+    let reconnectAttempts = 0;
+    const maxReconnectAttempts = 5;
+    let reconnectTimeout: NodeJS.Timeout | null = null;
 
-    ws.onopen = () => {
-      ws.send(JSON.stringify({ type: "subscribe_channel", channelId }));
-    };
+    const connect = () => {
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
 
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.type === "new_message" && data.message) {
-          queryClient.invalidateQueries({ queryKey: ["/api/chat/channels", channelId, "messages"] });
+      ws.onopen = () => {
+        reconnectAttempts = 0;
+        ws.send(JSON.stringify({ type: "subscribe_channel", channelId }));
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === "new_message" && data.message) {
+            queryClient.invalidateQueries({ queryKey: ["/api/chat/channels", channelId, "messages"] });
+          }
+        } catch (error) {
+          console.error("WebSocket message error:", error);
         }
-      } catch (error) {
-        console.error("WebSocket message error:", error);
-      }
+      };
+
+      ws.onerror = (error) => {
+        console.error("WebSocket error:", error);
+      };
+
+      ws.onclose = () => {
+        if (reconnectAttempts < maxReconnectAttempts) {
+          const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
+          reconnectTimeout = setTimeout(() => {
+            reconnectAttempts++;
+            connect();
+          }, delay);
+        }
+      };
+
+      wsRef.current = ws;
     };
 
-    wsRef.current = ws;
+    connect();
 
     return () => {
-      ws.close();
+      if (reconnectTimeout) {
+        clearTimeout(reconnectTimeout);
+      }
+      if (wsRef.current) {
+        wsRef.current.close();
+      }
     };
   }, [channelId, queryClient]);
 

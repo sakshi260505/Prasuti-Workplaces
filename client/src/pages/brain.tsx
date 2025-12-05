@@ -134,17 +134,26 @@ export default function Brain() {
     e.preventDefault();
     if (!messageInput.trim()) return;
 
-    let targetConversationId = conversationId;
+    try {
+      let targetConversationId = conversationId;
 
-    if (!targetConversationId) {
-      const newConversation = await createConversationMutation.mutateAsync(messageInput.slice(0, 50));
-      targetConversationId = (newConversation as any).id;
-    }
+      if (!targetConversationId) {
+        const newConversation = await createConversationMutation.mutateAsync(messageInput.slice(0, 50));
+        targetConversationId = (newConversation as any).id;
+        if (!targetConversationId) {
+          throw new Error("Failed to create conversation");
+        }
+      }
 
-    if (targetConversationId) {
-      sendMessageMutation.mutate({
+      await sendMessageMutation.mutateAsync({
         conversationId: targetConversationId,
         content: messageInput.trim(),
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to send message",
+        variant: "destructive",
       });
     }
   };

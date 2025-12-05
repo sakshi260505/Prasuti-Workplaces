@@ -304,26 +304,21 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
   }, [isTimerRunning]);
 
   useEffect(() => {
-    if (!open) {
-      // Save any accumulated time when panel closes
-      if (isTimerRunning || currentSessionTime > 0) {
-        const sessionMinutes = Math.round(currentSessionTime / 60);
-        if (sessionMinutes > 0) {
+    if (!open && taskId) {
+      // Save any accumulated time when panel closes (save even partial minutes as seconds converted to minutes)
+      const totalSeconds = currentSessionTime;
+      if (isTimerRunning || totalSeconds > 0) {
+        // Save time if we have at least 30 seconds (rounds to 1 minute)
+        const sessionMinutes = Math.round(totalSeconds / 60);
+        if (totalSeconds >= 30) {
           const newTimeSpent = baseTimeSpent + sessionMinutes;
-          updateTaskMutation.mutate(
-            { timeSpent: newTimeSpent },
-            {
-              onSuccess: () => {
-                setBaseTimeSpent(newTimeSpent); // Update local state
-              },
-            }
-          );
+          updateTaskMutation.mutate({ timeSpent: newTimeSpent });
         }
       }
       setIsTimerRunning(false);
       setCurrentSessionTime(0);
     }
-  }, [open]);
+  }, [open, taskId]);
 
   if (!task && !isLoading) return null;
 
