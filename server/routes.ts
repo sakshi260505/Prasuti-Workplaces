@@ -214,7 +214,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const tasks = await storage.getUserTasks(userId, req.params.id);
-      res.json(tasks);
+      
+      // Enrich tasks with assignee, creator, comments, etc. (same as all-tasks endpoint)
+      const enrichedTasks = await Promise.all(
+        tasks.map(async (task) => {
+          const [assignee, creator, taskComments, checklistItems, subtasks] = await Promise.all([
+            task.assigneeId ? storage.getUser(task.assigneeId) : null,
+            storage.getUser(task.creatorId),
+            storage.getTaskComments(task.id),
+            storage.getTaskChecklistItems(task.id),
+            storage.getTaskSubtasks(task.id),
+          ]);
+
+          const commentsWithUsers = await Promise.all(
+            taskComments.map(async (comment) => {
+              const user = await storage.getUser(comment.userId);
+              return { ...comment, user };
+            })
+          );
+
+          // Get list and space names for context
+          const list = await storage.getList(task.listId);
+          let spaceName = "";
+          if (list?.spaceId) {
+            const space = await storage.getSpace(list.spaceId);
+            spaceName = space?.name || "";
+          }
+
+          return {
+            ...task,
+            assignee,
+            creator,
+            comments: commentsWithUsers,
+            checklistItems,
+            subtasks,
+            listName: list?.name || "",
+            spaceName,
+          };
+        })
+      );
+
+      res.json(enrichedTasks);
     } catch (error) {
       console.error("Error fetching user tasks:", error);
       res.status(500).json({ message: "Failed to fetch tasks" });
@@ -307,12 +347,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "Unauthorized" });
       }
 
-      // Get all tasks for the workspace to generate activity
-      const tasks = await storage.getUserTasks(userId, req.params.id);
+      const workspaceId = req.params.id;
+
+      // Verify workspace exists and user is a member
+      const workspace = await storage.getWorkspace(workspaceId);
+      if (!workspace) {
+        return res.status(404).json({ message: "Workspace not found" });
+      }
+
+      const workspaceMembers = await storage.getWorkspaceMembers(workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
+      // Get ALL workspace tasks (not just user's tasks) for activity feed
+      const spaces = await storage.getWorkspaceSpaces(workspaceId);
+      const allTasks: any[] = [];
+
+      for (const space of spaces) {
+        const spaceLists = await storage.getSpaceLists(space.id);
+        const folders = await storage.getSpaceFolders(space.id);
+        
+        const folderLists: typeof spaceLists = [];
+        for (const folder of folders) {
+          const lists = await storage.getFolderLists(folder.id);
+          folderLists.push(...lists);
+        }
+
+        const allLists = [...spaceLists, ...folderLists];
+
+        for (const list of allLists) {
+          const tasks = await storage.getListTasks(list.id);
+          allTasks.push(...tasks);
+        }
+      }
       
-      // Generate activity from tasks (sorted by creation/update time)
+      // Generate activity from ALL tasks (sorted by creation/update time)
       const activities = await Promise.all(
-        tasks
+        allTasks
           .sort((a, b) => {
             const timeA = a.updatedAt ? new Date(a.updatedAt).getTime() : (a.createdAt ? new Date(a.createdAt).getTime() : 0);
             const timeB = b.updatedAt ? new Date(b.updatedAt).getTime() : (b.createdAt ? new Date(b.createdAt).getTime() : 0);
