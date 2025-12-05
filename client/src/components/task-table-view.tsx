@@ -231,7 +231,7 @@ export function TaskTableView({ tasks, onTaskClick }: TaskTableViewProps) {
                     className="h-7 text-muted-foreground"
                     onClick={(e) => {
                       e.stopPropagation();
-                      // TODO: Open assignee picker
+                      onTaskClick(task.id);
                     }}
                     data-testid={`button-add-assignee-${task.id}`}
                   >
@@ -253,7 +253,7 @@ export function TaskTableView({ tasks, onTaskClick }: TaskTableViewProps) {
                     className="h-7 text-muted-foreground"
                     onClick={(e) => {
                       e.stopPropagation();
-                      // TODO: Open date picker
+                      onTaskClick(task.id);
                     }}
                     data-testid={`button-add-due-date-${task.id}`}
                   >
