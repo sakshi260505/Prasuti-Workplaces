@@ -376,6 +376,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                   <SelectContent>
                     <SelectItem value="todo">To Do</SelectItem>
                     <SelectItem value="in_progress">In Progress</SelectItem>
+                    <SelectItem value="review">Review</SelectItem>
                     <SelectItem value="done">Done</SelectItem>
                   </SelectContent>
                 </Select>
