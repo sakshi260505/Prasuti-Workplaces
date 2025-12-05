@@ -74,6 +74,7 @@ export default function Chat() {
     let reconnectAttempts = 0;
     const maxReconnectAttempts = 5;
     let reconnectTimeout: NodeJS.Timeout | null = null;
+    let hasShownError = false;
 
     const connect = () => {
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -81,6 +82,7 @@ export default function Chat() {
 
       ws.onopen = () => {
         reconnectAttempts = 0;
+        hasShownError = false;
         ws.send(JSON.stringify({ type: "subscribe_channel", channelId }));
       };
 
@@ -97,6 +99,14 @@ export default function Chat() {
 
       ws.onerror = (error) => {
         console.error("WebSocket error:", error);
+        if (!hasShownError && reconnectAttempts >= maxReconnectAttempts - 1) {
+          hasShownError = true;
+          toast({
+            title: "Connection issue",
+            description: "Real-time updates may be delayed. Please refresh if messages don't appear.",
+            variant: "destructive",
+          });
+        }
       };
 
       ws.onclose = () => {
@@ -106,6 +116,13 @@ export default function Chat() {
             reconnectAttempts++;
             connect();
           }, delay);
+        } else if (!hasShownError) {
+          hasShownError = true;
+          toast({
+            title: "Connection lost",
+            description: "Real-time updates are unavailable. Please refresh the page.",
+            variant: "destructive",
+          });
         }
       };
 
@@ -122,7 +139,7 @@ export default function Chat() {
         wsRef.current.close();
       }
     };
-  }, [channelId, queryClient]);
+  }, [channelId, queryClient, toast]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
