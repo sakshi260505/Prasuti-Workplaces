@@ -58,7 +58,7 @@ export default function Workflows() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id, "workflows"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "workflows"] });
       setCreateDialogOpen(false);
       resetForm();
       toast({
@@ -80,7 +80,7 @@ export default function Workflows() {
       return await apiRequest("POST", `/api/workflows/${workflowId}/execute`, {});
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id, "workflows"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "workflows"] });
       toast({
         title: "Success",
         description: "Workflow execution started",

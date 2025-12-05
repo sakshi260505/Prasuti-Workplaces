@@ -38,7 +38,7 @@ export default function Inbox() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id, "my-tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "my-tasks"] });
     },
     onError: (error: Error) => {
       toast({

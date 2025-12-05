@@ -94,7 +94,7 @@ export function AppSidebar() {
   });
 
   const { data: myTasks = [] } = useQuery<Task[]>({
-    queryKey: ["/api/workspaces", workspace?.id, "my-tasks"],
+    queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "my-tasks"],
     enabled: !!workspace,
   });
 

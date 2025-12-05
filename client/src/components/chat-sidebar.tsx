@@ -63,7 +63,7 @@ export function ChatSidebar() {
         workspaceId: workspace?.id,
       });
 
-      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id, "chat/channels"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "chat/channels"] });
       setCreateDialogOpen(false);
       form.reset();
 
