@@ -83,12 +83,14 @@ export interface IStorage {
   // User operations
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
+  updateUser(id: string, data: { firstName?: string; lastName?: string }): Promise<User | undefined>;
 
   // Workspace operations
   createWorkspace(workspace: InsertWorkspace, ownerId: string): Promise<Workspace>;
   getWorkspace(id: string): Promise<Workspace | undefined>;
   getUserWorkspaces(userId: string): Promise<Workspace[]>;
   getCurrentWorkspace(userId: string): Promise<Workspace | undefined>;
+  updateWorkspace(id: string, data: { name?: string }): Promise<Workspace | undefined>;
   addWorkspaceMember(workspaceId: string, userId: string, role?: string): Promise<WorkspaceMember>;
   getWorkspaceMembers(workspaceId: string): Promise<WorkspaceMember[]>;
   removeWorkspaceMember(workspaceId: string, memberId: string): Promise<void>;
@@ -274,6 +276,18 @@ export class MemStorage implements IStorage {
     return user;
   }
 
+  async updateUser(id: string, data: { firstName?: string; lastName?: string }): Promise<User | undefined> {
+    const user = this.users.get(id);
+    if (!user) return undefined;
+    const updated: User = {
+      ...user,
+      ...data,
+      updatedAt: new Date(),
+    };
+    this.users.set(id, updated);
+    return updated;
+  }
+
   async createWorkspace(workspaceData: InsertWorkspace, ownerId: string): Promise<Workspace> {
     const id = generateId();
     const workspace: Workspace = {
@@ -303,6 +317,18 @@ export class MemStorage implements IStorage {
   async getCurrentWorkspace(userId: string): Promise<Workspace | undefined> {
     const workspaces = await this.getUserWorkspaces(userId);
     return workspaces[0];
+  }
+
+  async updateWorkspace(id: string, data: { name?: string }): Promise<Workspace | undefined> {
+    const workspace = this.workspaces.get(id);
+    if (!workspace) return undefined;
+    const updated: Workspace = {
+      ...workspace,
+      ...data,
+      updatedAt: new Date(),
+    };
+    this.workspaces.set(id, updated);
+    return updated;
   }
 
   async addWorkspaceMember(workspaceId: string, userId: string, role: string = "member"): Promise<WorkspaceMember> {
@@ -1177,6 +1203,15 @@ class DatabaseStorage implements IStorage {
     return user;
   }
 
+  async updateUser(id: string, data: { firstName?: string; lastName?: string }): Promise<User | undefined> {
+    const [user] = await db
+      .update(users)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(users.id, id))
+      .returning();
+    return user || undefined;
+  }
+
   // Workspace operations
   async createWorkspace(workspaceData: InsertWorkspace, ownerId: string): Promise<Workspace> {
     const [workspace] = await db
@@ -1210,6 +1245,15 @@ class DatabaseStorage implements IStorage {
   async getCurrentWorkspace(userId: string): Promise<Workspace | undefined> {
     const userWorkspaces = await this.getUserWorkspaces(userId);
     return userWorkspaces[0] || undefined;
+  }
+
+  async updateWorkspace(id: string, data: { name?: string }): Promise<Workspace | undefined> {
+    const [workspace] = await db
+      .update(workspaces)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(workspaces.id, id))
+      .returning();
+    return workspace || undefined;
   }
 
   async addWorkspaceMember(workspaceId: string, userId: string, role: string = "member"): Promise<WorkspaceMember> {

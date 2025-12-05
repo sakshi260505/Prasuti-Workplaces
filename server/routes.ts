@@ -64,6 +64,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Profile routes
+  app.patch('/api/profile', isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const { firstName, lastName } = req.body;
+      
+      if (!firstName && !lastName) {
+        return res.status(400).json({ message: "At least one field (firstName or lastName) is required" });
+      }
+
+      const updateData: { firstName?: string; lastName?: string } = {};
+      if (firstName !== undefined) updateData.firstName = firstName;
+      if (lastName !== undefined) updateData.lastName = lastName;
+
+      const user = await storage.updateUser(userId, updateData);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json(user);
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
   // Workspace routes
   app.post("/api/workspaces", isAuthenticated, async (req: AuthRequest, res) => {
     try {
@@ -112,6 +141,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching workspace:", error);
       res.status(500).json({ message: "Failed to fetch workspace" });
+    }
+  });
+
+  app.patch("/api/workspaces/:id", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const workspaceId = req.params.id;
+      const { name } = req.body;
+
+      if (!name || !name.trim()) {
+        return res.status(400).json({ message: "Workspace name is required" });
+      }
+
+      const workspace = await storage.getWorkspace(workspaceId);
+      if (!workspace) {
+        return res.status(404).json({ message: "Workspace not found" });
+      }
+
+      const workspaceMembers = await storage.getWorkspaceMembers(workspaceId);
+      const member = workspaceMembers.find(m => m.userId === userId);
+      if (!member || (member.role !== 'owner' && member.role !== 'admin')) {
+        return res.status(403).json({ message: "Only owners and admins can update workspace settings" });
+      }
+
+      const updated = await storage.updateWorkspace(workspaceId, { name: name.trim() });
+      res.json(updated);
+    } catch (error: any) {
+      console.error("Error updating workspace:", error);
+      res.status(500).json({ message: error.message || "Failed to update workspace" });
+    }
+  });
+
+  app.get("/api/workspaces/:id/members", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const workspaceId = req.params.id;
+      const workspace = await storage.getWorkspace(workspaceId);
+      if (!workspace) {
+        return res.status(404).json({ message: "Workspace not found" });
+      }
+
+      const members = await storage.getWorkspaceMembers(workspaceId);
+      
+      // Verify user is a member of the workspace
+      const isMember = members.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+      
+      const membersWithUsers = await Promise.all(
+        members.map(async (member) => {
+          const user = await storage.getUser(member.userId);
+          return { ...member, user };
+        })
+      );
+
+      res.json(membersWithUsers);
+    } catch (error) {
+      console.error("Error fetching workspace members:", error);
+      res.status(500).json({ message: "Failed to fetch workspace members" });
     }
   });
 

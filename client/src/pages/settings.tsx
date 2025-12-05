@@ -327,7 +327,8 @@ export default function Settings() {
                       <Label htmlFor="firstName" className="text-xs">First Name</Label>
                       <Input
                         id="firstName"
-                        defaultValue={user?.firstName || ""}
+                        value={firstName}
+                        onChange={(e) => setFirstName(e.target.value)}
                         className="h-8 text-sm"
                         data-testid="input-first-name"
                       />
@@ -336,7 +337,8 @@ export default function Settings() {
                       <Label htmlFor="lastName" className="text-xs">Last Name</Label>
                       <Input
                         id="lastName"
-                        defaultValue={user?.lastName || ""}
+                        value={lastName}
+                        onChange={(e) => setLastName(e.target.value)}
                         className="h-8 text-sm"
                         data-testid="input-last-name"
                       />
@@ -346,7 +348,7 @@ export default function Settings() {
                       <Input
                         id="email"
                         type="email"
-                        defaultValue={user?.email || ""}
+                        value={user?.email || ""}
                         className="h-8 text-sm"
                         disabled
                         data-testid="input-email"
@@ -354,8 +356,13 @@ export default function Settings() {
                     </div>
                   </div>
 
-                  <Button size="sm" data-testid="button-save-profile">
-                    Save Changes
+                  <Button 
+                    size="sm" 
+                    onClick={handleUpdateProfile}
+                    disabled={updateProfileMutation.isPending}
+                    data-testid="button-save-profile"
+                  >
+                    {updateProfileMutation.isPending ? "Saving..." : "Save Changes"}
                   </Button>
                 </div>
               </Card>
