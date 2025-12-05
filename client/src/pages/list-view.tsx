@@ -67,6 +67,22 @@ export default function ListView() {
     },
   });
 
+  const updateTaskStatusMutation = useMutation({
+    mutationFn: async ({ taskId, status }: { taskId: string; status: string }) => {
+      return await apiRequest("PATCH", `/api/tasks/${taskId}`, { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/lists", listId, "tasks"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleTaskClick = (taskId: string) => {
     setSelectedTaskId(taskId);
     setDetailPanelOpen(true);
@@ -251,7 +267,13 @@ export default function ListView() {
               )}
 
               {view === "board" && (
-                <TaskBoardView tasks={filteredTasks} onTaskClick={handleTaskClick} />
+                <TaskBoardView
+                  tasks={filteredTasks}
+                  onTaskClick={handleTaskClick}
+                  onTaskStatusChange={(taskId, newStatus) => {
+                    updateTaskStatusMutation.mutate({ taskId, status: newStatus });
+                  }}
+                />
               )}
 
               {view === "calendar" && (

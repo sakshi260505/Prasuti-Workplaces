@@ -654,6 +654,9 @@ export default function Tasks() {
                   <TaskBoardView
                     tasks={filteredTasks}
                     onTaskClick={handleTaskClick}
+                    onTaskStatusChange={(taskId, newStatus) => {
+                      updateTaskMutation.mutate({ id: taskId, status: newStatus });
+                    }}
                   />
                 )}
 
