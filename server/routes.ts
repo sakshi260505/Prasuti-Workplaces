@@ -266,7 +266,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           .slice(0, 10)
           .map(async (task) => {
             const creator = await storage.getUser(task.creatorId);
-            const isRecent = task.updatedAt && task.createdAt && task.updatedAt !== task.createdAt;
+            const isRecent = task.updatedAt && task.createdAt && new Date(task.updatedAt).getTime() !== new Date(task.createdAt).getTime();
             const timestamp = task.updatedAt || task.createdAt;
             
             return {

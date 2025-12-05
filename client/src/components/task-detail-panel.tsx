@@ -677,7 +677,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                           data-testid={`checklist-item-${item.id}`}
                         >
                           <Checkbox
-                            checked={item.isCompleted}
+                            checked={item.isCompleted ?? false}
                             onCheckedChange={(checked) => {
                               updateChecklistItemMutation.mutate({
                                 id: item.id,
