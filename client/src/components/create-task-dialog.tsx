@@ -39,7 +39,7 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
   const [selectedAssignees, setSelectedAssignees] = useState<string[]>([]);
   const [assigneesOpen, setAssigneesOpen] = useState(false);
 
-  const { data: currentWorkspace } = useQuery<{ id: string; name: string }>({
+  const { data: currentWorkspace, isLoading: workspaceLoading } = useQuery<{ id: string; name: string }>({
     queryKey: ["/api/workspaces/current"],
   });
 
@@ -90,6 +90,17 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    
+    if (!effectiveWorkspaceId) {
+      toast({
+        title: workspaceLoading ? "Please wait" : "No workspace found",
+        description: workspaceLoading 
+          ? "Loading workspace data..." 
+          : "Please create or select a workspace first.",
+        variant: "destructive",
+      });
+      return;
+    }
 
     createTaskMutation.mutate({
       name: name.trim(),
@@ -328,10 +339,16 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
             </Button>
             <Button
               type="submit"
-              disabled={!name.trim() || createTaskMutation.isPending}
+              disabled={!name.trim() || createTaskMutation.isPending || !effectiveWorkspaceId}
               data-testid="button-submit-task"
             >
-              {createTaskMutation.isPending ? "Creating..." : "Create Task"}
+              {createTaskMutation.isPending 
+                ? "Creating..." 
+                : workspaceLoading 
+                  ? "Loading..." 
+                  : !effectiveWorkspaceId 
+                    ? "No Workspace" 
+                    : "Create Task"}
             </Button>
           </DialogFooter>
         </form>
