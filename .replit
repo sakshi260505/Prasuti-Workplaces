@@ -23,6 +23,10 @@ localPort = 35661
 externalPort = 5173
 
 [[ports]]
+localPort = 37145
+externalPort = 8008
+
+[[ports]]
 localPort = 39077
 externalPort = 3002
 
@@ -80,3 +84,8 @@ waitForPort = 5000
 
 [agent]
 integrations = ["javascript_log_in_with_replit:1.0.0", "javascript_websocket:1.0.0", "javascript_database:1.0.0", "github:1.0.0", "javascript_openai:1.0.0"]
+
+[userenv]
+
+[userenv.shared]
+SESSION_SECRET = "uviFAI6mQ1Ij8nCau5U88+YKF0gB/33HAevWVn1oakE="

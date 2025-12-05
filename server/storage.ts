@@ -442,6 +442,9 @@ export class MemStorage implements IStorage {
   }
 
   async createTask(taskData: InsertTask, creatorId: string): Promise<Task> {
+    if (!taskData.listId) {
+      throw new Error("listId is required to create a task");
+    }
     const id = generateId();
     const task: Task = {
       id,
@@ -482,7 +485,7 @@ export class MemStorage implements IStorage {
     const listIds = allLists.map(l => l.id);
     
     // Get tasks where user is in taskAssignees junction table or is the legacy assigneeId
-    const taskAssigneeEntries = Array.from(this.taskAssignees.values())
+    const taskAssigneeEntries = Array.from(this.taskAssigneesMap.values())
       .filter(ta => ta.userId === userId);
     const taskIdsFromAssignees = taskAssigneeEntries.map(ta => ta.taskId);
     
