@@ -145,6 +145,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/workspaces/:id/spaces", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      // Verify workspace exists
+      const workspace = await storage.getWorkspace(req.params.id);
+      if (!workspace) {
+        return res.status(404).json({ message: "Workspace not found" });
+      }
+
+      // Verify user is a member of the workspace
+      const workspaceMembers = await storage.getWorkspaceMembers(req.params.id);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
       const spaces = await storage.getWorkspaceSpaces(req.params.id);
 
       // Get folders and lists for each space
@@ -182,6 +200,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "Unauthorized" });
       }
 
+      // Verify workspace exists
+      const workspace = await storage.getWorkspace(req.params.id);
+      if (!workspace) {
+        return res.status(404).json({ message: "Workspace not found" });
+      }
+
+      // Verify user is a member of the workspace
+      const workspaceMembers = await storage.getWorkspaceMembers(req.params.id);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
       const tasks = await storage.getUserTasks(userId, req.params.id);
       res.json(tasks);
     } catch (error) {
@@ -198,6 +229,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const workspaceId = req.params.id;
+
+      // Verify workspace exists
+      const workspace = await storage.getWorkspace(workspaceId);
+      if (!workspace) {
+        return res.status(404).json({ message: "Workspace not found" });
+      }
+
+      // Verify user is a member of the workspace
+      const workspaceMembers = await storage.getWorkspaceMembers(workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
       const spaces = await storage.getWorkspaceSpaces(workspaceId);
       const allTasks: any[] = [];
 
@@ -205,20 +250,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const spaceLists = await storage.getSpaceLists(space.id);
         const folders = await storage.getSpaceFolders(space.id);
         
+        // Collect folder lists in a separate array to avoid mutation
+        const folderLists: typeof spaceLists = [];
         for (const folder of folders) {
-          const folderLists = await storage.getFolderLists(folder.id);
-          spaceLists.push(...folderLists);
+          const lists = await storage.getFolderLists(folder.id);
+          folderLists.push(...lists);
         }
 
-        for (const list of spaceLists) {
+        // Combine into a new array without mutating the original
+        const allLists = [...spaceLists, ...folderLists];
+
+        for (const list of allLists) {
           const tasks = await storage.getListTasks(list.id);
           
           for (const task of tasks) {
-            const [assignee, creator, taskComments, checklistItems] = await Promise.all([
+            const [assignee, creator, taskComments, checklistItems, subtasks] = await Promise.all([
               task.assigneeId ? storage.getUser(task.assigneeId) : null,
               storage.getUser(task.creatorId),
               storage.getTaskComments(task.id),
               storage.getTaskChecklistItems(task.id),
+              storage.getTaskSubtasks(task.id),
             ]);
 
             const commentsWithUsers = await Promise.all(
@@ -227,8 +278,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 return { ...comment, user };
               })
             );
-
-            const subtasks = tasks.filter((t) => t.parentTaskId === task.id);
 
             allTasks.push({
               ...task,
@@ -416,9 +465,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             task.assigneeId ? storage.getUser(task.assigneeId) : null,
             storage.getUser(task.creatorId),
             storage.getTaskComments(task.id),
-            storage.getListTasks(req.params.id).then((allTasks) =>
-              allTasks.filter((t) => t.parentTaskId === task.id)
-            ),
+            storage.getTaskSubtasks(task.id),
           ]);
 
           const commentsWithUsers = await Promise.all(
@@ -525,9 +572,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         task.assigneeId ? storage.getUser(task.assigneeId) : null,
         storage.getUser(task.creatorId),
         storage.getTaskComments(task.id),
-        storage.getListTasks(task.listId).then((allTasks) =>
-          allTasks.filter((t) => t.parentTaskId === task.id)
-        ),
+        storage.getTaskSubtasks(task.id),
       ]);
 
       const commentsWithUsers = await Promise.all(

@@ -118,6 +118,7 @@ export interface IStorage {
   createTask(task: InsertTask, creatorId: string): Promise<Task>;
   getTask(id: string): Promise<Task | undefined>;
   getListTasks(listId: string): Promise<Task[]>;
+  getTaskSubtasks(parentTaskId: string): Promise<Task[]>;
   getUserTasks(userId: string, workspaceId: string): Promise<Task[]>;
   updateTask(id: string, data: UpdateTask): Promise<Task | undefined>;
   deleteTask(id: string): Promise<void>;
@@ -474,6 +475,12 @@ export class MemStorage implements IStorage {
   async getListTasks(listId: string): Promise<Task[]> {
     return Array.from(this.tasks.values())
       .filter(t => t.listId === listId)
+      .sort((a, b) => (a.position || 0) - (b.position || 0) || b.createdAt!.getTime() - a.createdAt!.getTime());
+  }
+
+  async getTaskSubtasks(parentTaskId: string): Promise<Task[]> {
+    return Array.from(this.tasks.values())
+      .filter(t => t.parentTaskId === parentTaskId)
       .sort((a, b) => (a.position || 0) - (b.position || 0) || b.createdAt!.getTime() - a.createdAt!.getTime());
   }
 
@@ -1384,6 +1391,14 @@ class DatabaseStorage implements IStorage {
       .select()
       .from(tasks)
       .where(eq(tasks.listId, listId))
+      .orderBy(asc(tasks.position), desc(tasks.createdAt));
+  }
+
+  async getTaskSubtasks(parentTaskId: string): Promise<Task[]> {
+    return await db
+      .select()
+      .from(tasks)
+      .where(eq(tasks.parentTaskId, parentTaskId))
       .orderBy(asc(tasks.position), desc(tasks.createdAt));
   }
 

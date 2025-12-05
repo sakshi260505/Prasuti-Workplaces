@@ -272,6 +272,13 @@ export default function Tasks() {
         description: "Task status has been updated",
       });
     },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update task",
+        variant: "destructive",
+      });
+    },
   });
 
   const handleToggleComplete = (taskId: string, completed: boolean) => {
