@@ -117,7 +117,7 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
       priority,
       status,
       dueDate: dueDate || undefined,
-      timeEstimate: timeEstimate ? (isNaN(parseInt(timeEstimate)) ? undefined : parseInt(timeEstimate)) : undefined,
+      timeEstimate: timeEstimate ? (isNaN(parseInt(timeEstimate, 10)) ? undefined : parseInt(timeEstimate, 10)) : undefined,
       assigneeIds: selectedAssignees.length > 0 ? selectedAssignees : undefined,
     });
   };

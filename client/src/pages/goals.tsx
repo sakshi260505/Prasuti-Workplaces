@@ -68,8 +68,8 @@ export default function Goals() {
   const createGoalMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
       if (!workspace?.id) throw new Error("No workspace found");
-      const parsedTargetValue = parseInt(data.targetValue);
-      if (isNaN(parsedTargetValue)) throw new Error("Target value must be a valid number");
+      const parsedTargetValue = parseInt(data.targetValue, 10);
+      if (isNaN(parsedTargetValue) || parsedTargetValue <= 0) throw new Error("Target value must be a valid positive number");
       return await apiRequest("POST", "/api/goals", {
         ...data,
         workspaceId: workspace.id,
@@ -98,7 +98,7 @@ export default function Goals() {
     mutationFn: async ({ id, data }: { id: string; data: typeof formData }) => {
       return await apiRequest("PATCH", `/api/goals/${id}`, {
         ...data,
-        targetValue: data.targetValue ? parseInt(data.targetValue) : undefined,
+        targetValue: data.targetValue ? parseInt(data.targetValue, 10) : undefined,
       });
     },
     onSuccess: () => {
@@ -196,6 +196,7 @@ export default function Goals() {
 
   const getProgress = (goal: GoalWithDetails) => {
     const current = goal.currentValue || 0;
+    if (!goal.targetValue || goal.targetValue === 0) return 0;
     return Math.min(100, Math.round((current / goal.targetValue) * 100));
   };
 

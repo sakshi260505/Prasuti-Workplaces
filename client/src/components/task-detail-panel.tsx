@@ -542,8 +542,8 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                           value={localTimeEstimate}
                           onChange={(e) => setLocalTimeEstimate(e.target.value)}
                           onBlur={() => {
-                            const parsed = parseInt(localTimeEstimate);
-                            const value = localTimeEstimate && !isNaN(parsed) ? parsed : null;
+                            const parsed = parseInt(localTimeEstimate, 10);
+                            const value = localTimeEstimate && !isNaN(parsed) && parsed >= 0 ? parsed : null;
                             if (value !== task.timeEstimate) {
                               updateTaskMutation.mutate({ timeEstimate: value });
                             }
