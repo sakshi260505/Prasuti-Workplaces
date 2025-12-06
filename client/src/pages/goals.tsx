@@ -128,7 +128,7 @@ export default function Goals() {
 
   const deleteGoalMutation = useMutation({
     mutationFn: async (id: string) => {
-      return await apiRequest("DELETE", `/api/goals/${id}`, {});
+      return await apiRequest("DELETE", `/api/goals/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id, "goals"] });

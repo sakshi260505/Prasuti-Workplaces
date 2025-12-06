@@ -485,7 +485,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                         </span>
                       </div>
                     ) : (
-                      <Button variant="ghost" className="ml-auto">
+                      <Button variant="ghost" className="ml-auto" data-testid="button-assign-task">
                         Assign
                       </Button>
                     )}
