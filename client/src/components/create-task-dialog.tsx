@@ -181,7 +181,7 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="task-priority">Priority</Label>
-              <Select value={priority} onValueChange={(value: any) => setPriority(value)}>
+              <Select value={priority} onValueChange={(value: "urgent" | "high" | "normal" | "low") => setPriority(value)}>
                 <SelectTrigger id="task-priority" data-testid="select-task-priority">
                   <SelectValue />
                 </SelectTrigger>
@@ -196,7 +196,7 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
 
             <div className="space-y-2">
               <Label htmlFor="task-status">Status</Label>
-              <Select value={status} onValueChange={(value: any) => setStatus(value)}>
+              <Select value={status} onValueChange={(value: "todo" | "in_progress" | "review" | "done") => setStatus(value)}>
                 <SelectTrigger id="task-status" data-testid="select-task-status">
                   <SelectValue />
                 </SelectTrigger>
@@ -285,7 +285,8 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
                         >
                           <Checkbox
                             checked={selectedAssignees.includes(member.userId)}
-                            onCheckedChange={() => toggleAssignee(member.userId)}
+                            onCheckedChange={(e) => e.stopPropagation?.()}
+                            onClick={(e) => e.stopPropagation()}
                           />
                           <Avatar className="h-6 w-6">
                             <AvatarImage src={member.user?.profileImageUrl || ""} />

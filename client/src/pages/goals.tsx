@@ -66,7 +66,7 @@ export default function Goals() {
   });
 
   const createGoalMutation = useMutation({
-    mutationFn: async (data: any) => {
+    mutationFn: async (data: typeof formData) => {
       if (!workspace?.id) throw new Error("No workspace found");
       return await apiRequest("POST", "/api/goals", {
         ...data,
@@ -93,7 +93,7 @@ export default function Goals() {
   });
 
   const updateGoalMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: any }) => {
+    mutationFn: async ({ id, data }: { id: string; data: typeof formData }) => {
       return await apiRequest("PATCH", `/api/goals/${id}`, {
         ...data,
         targetValue: data.targetValue ? parseInt(data.targetValue) : undefined,
@@ -176,7 +176,7 @@ export default function Goals() {
       targetValue: goal.targetValue.toString(),
       unit: goal.unit || "tasks",
       dueDate: goal.dueDate ? format(new Date(goal.dueDate), "yyyy-MM-dd") : "",
-      status: goal.status as any || "active",
+      status: (goal.status as "active" | "completed" | "archived") || "active",
     });
   };
 
@@ -186,8 +186,9 @@ export default function Goals() {
 
   const confirmDelete = () => {
     if (deleteGoalId) {
-      deleteGoalMutation.mutate(deleteGoalId);
-      setDeleteGoalId(null);
+      deleteGoalMutation.mutate(deleteGoalId, {
+        onSettled: () => setDeleteGoalId(null),
+      });
     }
   };
 

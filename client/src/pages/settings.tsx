@@ -116,7 +116,7 @@ function MembersSection({ workspaceId }: { workspaceId: string }) {
           {members.map((member) => (
             <div
               key={member.id}
-              className="flex items-center justify-between p-2 rounded-md border border-border"
+              className="flex items-center justify-between gap-2 p-2 rounded-md border border-border"
               data-testid={`member-${member.id}`}
             >
               <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -138,14 +138,13 @@ function MembersSection({ workspaceId }: { workspaceId: string }) {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Badge variant={getRoleColor(member.role)} className="text-xs">
+                <Badge variant={getRoleColor(member.role)} className="text-xs" data-testid={`badge-role-${member.id}`}>
                   {member.role}
                 </Badge>
                 {member.role !== "owner" && (
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-6 w-6"
                     onClick={() => removeMutation.mutate(member.id)}
                     data-testid={`button-remove-${member.id}`}
                   >
@@ -305,14 +304,14 @@ export default function Settings() {
               <Card className="p-4">
                 <h3 className="text-sm font-semibold mb-3">Profile Information</h3>
                 <div className="space-y-4">
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-4 flex-wrap">
                     <Avatar className="h-16 w-16">
                       <AvatarImage src={user?.profileImageUrl || undefined} />
                       <AvatarFallback>
                         {user?.firstName?.[0]}{user?.lastName?.[0]}
                       </AvatarFallback>
                     </Avatar>
-                    <div className="flex-1">
+                    <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium">
                         {user?.firstName} {user?.lastName}
                       </p>
@@ -376,9 +375,9 @@ export default function Settings() {
                     <Label htmlFor="workspaceName" className="text-xs">Workspace Name</Label>
                     <Input
                       id="workspaceName"
-                      defaultValue={workspace?.name || ""}
+                      value={workspaceName}
                       onChange={(e) => setWorkspaceName(e.target.value)}
-                      placeholder={workspace?.name}
+                      placeholder="Enter workspace name"
                       className="h-8 text-sm"
                       data-testid="input-workspace-name"
                     />
@@ -410,7 +409,7 @@ export default function Settings() {
               <Card className="p-4">
                 <h3 className="text-sm font-semibold mb-3">Notification Preferences</h3>
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="space-y-0.5">
                       <Label className="text-xs font-medium">Email Notifications</Label>
                       <p className="text-xs text-muted-foreground">
@@ -419,14 +418,14 @@ export default function Settings() {
                     </div>
                     <Switch
                       checked={emailNotifications}
-                      onCheckedChange={setEmailNotifications}
+                      onCheckedChange={(v) => handleNotificationChange('email', v)}
                       data-testid="switch-email-notifications"
                     />
                   </div>
 
                   <Separator />
 
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="space-y-0.5">
                       <Label className="text-xs font-medium">Task Reminders</Label>
                       <p className="text-xs text-muted-foreground">
@@ -435,14 +434,14 @@ export default function Settings() {
                     </div>
                     <Switch
                       checked={taskReminders}
-                      onCheckedChange={setTaskReminders}
+                      onCheckedChange={(v) => handleNotificationChange('reminders', v)}
                       data-testid="switch-task-reminders"
                     />
                   </div>
 
                   <Separator />
 
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="space-y-0.5">
                       <Label className="text-xs font-medium">Weekly Digest</Label>
                       <p className="text-xs text-muted-foreground">
@@ -451,7 +450,7 @@ export default function Settings() {
                     </div>
                     <Switch
                       checked={weeklyDigest}
-                      onCheckedChange={setWeeklyDigest}
+                      onCheckedChange={(v) => handleNotificationChange('digest', v)}
                       data-testid="switch-weekly-digest"
                     />
                   </div>
@@ -463,7 +462,7 @@ export default function Settings() {
               <Card className="p-4">
                 <h3 className="text-sm font-semibold mb-3">Appearance</h3>
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="space-y-0.5">
                       <Label className="text-xs font-medium">Theme</Label>
                       <p className="text-xs text-muted-foreground">
