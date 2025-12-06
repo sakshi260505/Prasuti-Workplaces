@@ -197,17 +197,6 @@ export default function Goals() {
     return Math.min(100, Math.round((current / goal.targetValue) * 100));
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "completed":
-        return "bg-green-500";
-      case "archived":
-        return "bg-gray-400";
-      default:
-        return "bg-blue-500";
-    }
-  };
-
   const activeGoals = goals.filter((g) => g.status === "active");
   const completedGoals = goals.filter((g) => g.status === "completed");
   const archivedGoals = goals.filter((g) => g.status === "archived");
