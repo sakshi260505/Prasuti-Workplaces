@@ -30,12 +30,39 @@ export async function apiRequest<T = unknown>(
 }
 
 type UnauthorizedBehavior = "returnNull" | "throw";
+
+function buildUrlFromQueryKey(queryKey: readonly unknown[]): string {
+  const parts = queryKey.map(part => {
+    if (part === null || part === undefined) {
+      return "";
+    }
+    return String(part);
+  }).filter(part => part !== "");
+  
+  if (parts.length === 0) {
+    return "/";
+  }
+  
+  if (parts.length === 1) {
+    return parts[0];
+  }
+  
+  return parts.reduce((acc, part, index) => {
+    if (index === 0) {
+      return part.endsWith("/") ? part.slice(0, -1) : part;
+    }
+    const cleanPart = part.startsWith("/") ? part.slice(1) : part;
+    return `${acc}/${cleanPart}`;
+  }, "");
+}
+
 export const getQueryFn: <T>(options: {
   on401: UnauthorizedBehavior;
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
-    const res = await fetch(queryKey.join("/") as string, {
+    const url = buildUrlFromQueryKey(queryKey);
+    const res = await fetch(url, {
       credentials: "include",
     });
 
@@ -53,7 +80,7 @@ export const queryClient = new QueryClient({
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
       refetchOnWindowFocus: false,
-      staleTime: Infinity,
+      staleTime: 5 * 60 * 1000, // 5 minutes - data considered fresh for 5 min
       retry: false,
     },
     mutations: {

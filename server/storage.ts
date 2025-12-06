@@ -405,7 +405,7 @@ export class MemStorage implements IStorage {
   async getWorkspaceSpaces(workspaceId: string): Promise<Space[]> {
     return Array.from(this.spaces.values())
       .filter(s => s.workspaceId === workspaceId)
-      .sort((a, b) => a.createdAt!.getTime() - b.createdAt!.getTime());
+      .sort((a, b) => (a.createdAt?.getTime() || 0) - (b.createdAt?.getTime() || 0));
   }
 
   async updateSpace(id: string, data: Partial<InsertSpace>): Promise<Space | undefined> {
@@ -439,7 +439,7 @@ export class MemStorage implements IStorage {
   async getSpaceFolders(spaceId: string): Promise<Folder[]> {
     return Array.from(this.folders.values())
       .filter(f => f.spaceId === spaceId)
-      .sort((a, b) => a.createdAt!.getTime() - b.createdAt!.getTime());
+      .sort((a, b) => (a.createdAt?.getTime() || 0) - (b.createdAt?.getTime() || 0));
   }
 
   async deleteFolder(id: string): Promise<void> {
@@ -467,13 +467,13 @@ export class MemStorage implements IStorage {
   async getSpaceLists(spaceId: string): Promise<List[]> {
     return Array.from(this.lists.values())
       .filter(l => l.spaceId === spaceId)
-      .sort((a, b) => a.createdAt!.getTime() - b.createdAt!.getTime());
+      .sort((a, b) => (a.createdAt?.getTime() || 0) - (b.createdAt?.getTime() || 0));
   }
 
   async getFolderLists(folderId: string): Promise<List[]> {
     return Array.from(this.lists.values())
       .filter(l => l.folderId === folderId)
-      .sort((a, b) => a.createdAt!.getTime() - b.createdAt!.getTime());
+      .sort((a, b) => (a.createdAt?.getTime() || 0) - (b.createdAt?.getTime() || 0));
   }
 
   async deleteList(id: string): Promise<void> {
@@ -513,20 +513,34 @@ export class MemStorage implements IStorage {
   async getListTasks(listId: string): Promise<Task[]> {
     return Array.from(this.tasks.values())
       .filter(t => t.listId === listId)
-      .sort((a, b) => (a.position || 0) - (b.position || 0) || b.createdAt!.getTime() - a.createdAt!.getTime());
+      .sort((a, b) => (a.position || 0) - (b.position || 0) || (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
   }
 
   async getTaskSubtasks(parentTaskId: string): Promise<Task[]> {
     return Array.from(this.tasks.values())
       .filter(t => t.parentTaskId === parentTaskId)
-      .sort((a, b) => (a.position || 0) - (b.position || 0) || b.createdAt!.getTime() - a.createdAt!.getTime());
+      .sort((a, b) => (a.position || 0) - (b.position || 0) || (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
   }
 
   async getUserTasks(userId: string, workspaceId: string): Promise<Task[]> {
     const workspaceSpaces = await this.getWorkspaceSpaces(workspaceId);
     const spaceIds = workspaceSpaces.map(s => s.id);
-    const allLists = Array.from(this.lists.values())
+    
+    // Get lists directly in spaces
+    const spaceLists = Array.from(this.lists.values())
       .filter(l => l.spaceId && spaceIds.includes(l.spaceId));
+    
+    // Get folders in the workspace spaces
+    const workspaceFolders = Array.from(this.folders.values())
+      .filter(f => spaceIds.includes(f.spaceId));
+    const folderIds = workspaceFolders.map(f => f.id);
+    
+    // Get lists inside folders
+    const folderLists = Array.from(this.lists.values())
+      .filter(l => l.folderId && folderIds.includes(l.folderId));
+    
+    // Combine all lists
+    const allLists = [...spaceLists, ...folderLists];
     const listIds = allLists.map(l => l.id);
     
     // Get tasks where user is in taskAssignees junction table or is the legacy assigneeId
@@ -539,7 +553,7 @@ export class MemStorage implements IStorage {
         listIds.includes(t.listId) && 
         (t.assigneeId === userId || taskIdsFromAssignees.includes(t.id))
       )
-      .sort((a, b) => b.createdAt!.getTime() - a.createdAt!.getTime());
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
   }
 
   async updateTask(id: string, data: UpdateTask): Promise<Task | undefined> {

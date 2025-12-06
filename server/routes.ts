@@ -2019,7 +2019,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     wss.clients.forEach((client) => {
       const extClient = client as ExtWebSocket;
       if (extClient.listId === listId && extClient.readyState === WebSocket.OPEN) {
-        extClient.send(JSON.stringify(message));
+        try {
+          extClient.send(JSON.stringify(message));
+        } catch (error) {
+          console.error("Error sending WebSocket message to list subscriber:", error);
+        }
       }
     });
   }
@@ -2028,7 +2032,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     wss.clients.forEach((client) => {
       const extClient = client as ExtWebSocket;
       if (extClient.channelId === channelId && extClient.readyState === WebSocket.OPEN) {
-        extClient.send(JSON.stringify(message));
+        try {
+          extClient.send(JSON.stringify(message));
+        } catch (error) {
+          console.error("Error sending WebSocket message to channel subscriber:", error);
+        }
       }
     });
   }
