@@ -41,6 +41,14 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
   const [baseTimeSpent, setBaseTimeSpent] = useState(0); // Track persisted time locally
   const [newChecklistItem, setNewChecklistItem] = useState("");
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  
+  // Refs to track latest values for panel close effect (avoids stale closure)
+  const currentSessionTimeRef = useRef(currentSessionTime);
+  const isTimerRunningRef = useRef(isTimerRunning);
+  const baseTimeSpentRef = useRef(baseTimeSpent);
+  currentSessionTimeRef.current = currentSessionTime;
+  isTimerRunningRef.current = isTimerRunning;
+  baseTimeSpentRef.current = baseTimeSpent;
 
   const { data: task, isLoading } = useQuery<TaskWithDetails>({
     queryKey: ["/api/tasks", taskId || "no-task"],
