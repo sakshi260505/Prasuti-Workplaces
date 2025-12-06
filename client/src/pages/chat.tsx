@@ -12,7 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Send, Hash, Lock, Users, Plus, Video, Phone, Settings as SettingsIcon, Search, CheckSquare, FileText } from "lucide-react";
-import { apiRequest, queryClient as globalQueryClient } from "@/lib/queryClient";
+import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { format, isToday, isYesterday } from "date-fns";
 import type { ChatChannelWithDetails, ChatMessageWithUser, User } from "@shared/schema";

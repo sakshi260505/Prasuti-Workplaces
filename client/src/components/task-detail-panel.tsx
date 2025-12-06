@@ -318,7 +318,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
       setIsTimerRunning(false);
       setCurrentSessionTime(0);
     }
-  }, [open, taskId]);
+  }, [open, taskId, currentSessionTime, isTimerRunning, baseTimeSpent, updateTaskMutation]);
 
   if (!task && !isLoading) return null;
 

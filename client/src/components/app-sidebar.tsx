@@ -291,7 +291,7 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupLabel className="flex items-center justify-between">
             <span>Favorites</span>
-            <Button size="icon" variant="ghost" className="h-5 w-5" data-testid="button-add-favorite">
+            <Button size="sm" variant="ghost" className="h-5 w-5 p-0" data-testid="button-add-favorite">
               <Star className="h-3 w-3" />
             </Button>
           </SidebarGroupLabel>
@@ -320,9 +320,9 @@ export function AppSidebar() {
           <SidebarGroupLabel className="flex items-center justify-between">
             <span>Spaces</span>
             <Button
-              size="icon"
+              size="sm"
               variant="ghost"
-              className="h-5 w-5"
+              className="h-5 w-5 p-0"
               onClick={() => setCreateSpaceOpen(true)}
               data-testid="button-add-space"
             >
@@ -341,9 +341,9 @@ export function AppSidebar() {
                     <div className="flex items-center w-full gap-1">
                       <CollapsibleTrigger asChild>
                         <Button
-                          size="icon"
+                          size="sm"
                           variant="ghost"
-                          className="h-6 w-6 shrink-0"
+                          className="h-6 w-6 p-0 shrink-0"
                           data-testid={`button-toggle-space-${space.id}`}
                         >
                           {expandedSpaces.has(space.id) ? (
@@ -365,9 +365,9 @@ export function AppSidebar() {
                         </Link>
                       </SidebarMenuButton>
                       <Button
-                        size="icon"
+                        size="sm"
                         variant="ghost"
-                        className="h-6 w-6 shrink-0"
+                        className="h-6 w-6 p-0 shrink-0"
                         onClick={() => {
                           setCreateFolderSpaceId(space.id);
                           setCreateFolderOpen(true);
@@ -377,9 +377,9 @@ export function AppSidebar() {
                         <Folder className="h-3 w-3" />
                       </Button>
                       <Button
-                        size="icon"
+                        size="sm"
                         variant="ghost"
-                        className="h-6 w-6 shrink-0"
+                        className="h-6 w-6 p-0 shrink-0"
                         onClick={() => {
                           setCreateListSpaceId(space.id);
                           setCreateListFolderId(undefined);
@@ -402,9 +402,9 @@ export function AppSidebar() {
                               <div className="flex items-center w-full gap-1">
                                 <CollapsibleTrigger asChild>
                                   <Button
-                                    size="icon"
+                                    size="sm"
                                     variant="ghost"
-                                    className="h-6 w-6 shrink-0"
+                                    className="h-6 w-6 p-0 shrink-0"
                                     data-testid={`button-toggle-folder-${folder.id}`}
                                   >
                                     {expandedFolders.has(folder.id) ? (
@@ -421,9 +421,9 @@ export function AppSidebar() {
                                   </span>
                                 </SidebarMenuSubButton>
                                 <Button
-                                  size="icon"
+                                  size="sm"
                                   variant="ghost"
-                                  className="h-6 w-6 shrink-0"
+                                  className="h-6 w-6 p-0 shrink-0"
                                   onClick={() => {
                                     setCreateListSpaceId(undefined);
                                     setCreateListFolderId(folder.id);
@@ -498,9 +498,9 @@ export function AppSidebar() {
                 </Button>
               </CollapsibleTrigger>
               <Button
-                size="icon"
+                size="sm"
                 variant="ghost"
-                className="h-5 w-5"
+                className="h-5 w-5 p-0"
                 onClick={() => setCreateTaskOpen(true)}
                 data-testid="button-add-task"
               >

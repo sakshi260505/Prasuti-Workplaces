@@ -126,7 +126,7 @@ function StatCard({
   return (
     <motion.div variants={itemVariants}>
       <Card 
-        className={cn("p-4 hover-lift transition-smooth group border-l-4", colors.border)}
+        className={cn("p-4 hover-lift transition-smooth group", colors.bg)}
         data-testid={testId || `stat-card-${title.toLowerCase().replace(/\s/g, "-")}`}
       >
         <div className="flex items-start justify-between">

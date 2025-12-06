@@ -37,6 +37,13 @@ const statusColumns = [
   { id: "done", label: "Done", color: "text-green-600" },
 ];
 
+const getUserInitials = (user: any) => {
+  if (!user) return "";
+  const first = user.firstName?.[0] || "";
+  const last = user.lastName?.[0] || "";
+  return (first + last) || user.email?.[0]?.toUpperCase() || "";
+};
+
 function SortableTaskCard({
   task,
   onTaskClick,
@@ -57,13 +64,6 @@ function SortableTaskCard({
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.5 : 1,
-  };
-
-  const getUserInitials = (user: any) => {
-    if (!user) return "";
-    const first = user.firstName?.[0] || "";
-    const last = user.lastName?.[0] || "";
-    return (first + last) || user.email?.[0]?.toUpperCase() || "";
   };
 
   return (
@@ -145,13 +145,6 @@ function SortableTaskCard({
 }
 
 function TaskCardOverlay({ task }: { task: TaskWithDetails }) {
-  const getUserInitials = (user: any) => {
-    if (!user) return "";
-    const first = user.firstName?.[0] || "";
-    const last = user.lastName?.[0] || "";
-    return (first + last) || user.email?.[0]?.toUpperCase() || "";
-  };
-
   return (
     <Card className="p-3 shadow-lg cursor-grabbing opacity-90">
       <div className="flex flex-col gap-2">
