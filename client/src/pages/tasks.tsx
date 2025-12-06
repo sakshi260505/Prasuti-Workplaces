@@ -346,7 +346,9 @@ export default function Tasks() {
             key = "No due date";
           } else {
             const dueDate = new Date(task.dueDate);
-            if (isBefore(dueDate, startOfDay(new Date()))) {
+            if (isNaN(dueDate.getTime())) {
+              key = "No due date";
+            } else if (isBefore(dueDate, startOfDay(new Date()))) {
               key = "Overdue";
             } else if (isToday(dueDate)) {
               key = "Today";

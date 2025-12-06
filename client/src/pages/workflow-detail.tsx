@@ -48,6 +48,7 @@ export default function WorkflowDetail() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [createTaskDialogOpen, setCreateTaskDialogOpen] = useState(false);
+  const [deletingTaskId, setDeletingTaskId] = useState<string | null>(null);
   const [taskFormData, setTaskFormData] = useState({
     name: "",
     type: "command" as "command" | "install_packages" | "run_workflow",
@@ -94,9 +95,11 @@ export default function WorkflowDetail() {
 
   const deleteTaskMutation = useMutation({
     mutationFn: async (taskId: string) => {
+      setDeletingTaskId(taskId);
       return await apiRequest("DELETE", `/api/workflow-tasks/${taskId}`, {});
     },
     onSuccess: () => {
+      setDeletingTaskId(null);
       queryClient.invalidateQueries({ queryKey: ["/api/workflows", workflowId, "tasks"] });
       toast({
         title: "Success",
@@ -104,6 +107,7 @@ export default function WorkflowDetail() {
       });
     },
     onError: (error: Error) => {
+      setDeletingTaskId(null);
       toast({
         title: "Error",
         description: error.message,
@@ -314,10 +318,14 @@ export default function WorkflowDetail() {
                         size="sm"
                         variant="ghost"
                         onClick={() => deleteTaskMutation.mutate(task.id)}
-                        disabled={deleteTaskMutation.isPending}
+                        disabled={deletingTaskId === task.id}
                         data-testid={`button-delete-task-${task.id}`}
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        {deletingTaskId === task.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
                       </Button>
                     </Card>
                   ))}

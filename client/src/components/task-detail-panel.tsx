@@ -41,6 +41,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
   const [baseTimeSpent, setBaseTimeSpent] = useState(0); // Track persisted time locally
   const [newChecklistItem, setNewChecklistItem] = useState("");
   const [localTimeEstimate, setLocalTimeEstimate] = useState<string>("");
+  const [deletingChecklistItemId, setDeletingChecklistItemId] = useState<string | null>(null);
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
   
   // Refs to track latest values for panel close effect (avoids stale closure)
@@ -155,12 +156,15 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
 
   const deleteChecklistItemMutation = useMutation({
     mutationFn: async (id: string) => {
+      setDeletingChecklistItemId(id);
       return await apiRequest("DELETE", `/api/checklist-items/${id}`);
     },
     onSuccess: () => {
+      setDeletingChecklistItemId(null);
       queryClient.invalidateQueries({ queryKey: ["/api/tasks", taskId, "checklist-items"] });
     },
     onError: (error: Error) => {
+      setDeletingChecklistItemId(null);
       toast({
         title: "Error",
         description: error.message,
@@ -742,9 +746,14 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                             size="icon"
                             className="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity"
                             onClick={() => deleteChecklistItemMutation.mutate(item.id)}
+                            disabled={deletingChecklistItemId === item.id}
                             data-testid={`button-delete-checklist-${item.id}`}
                           >
-                            <Trash2 className="h-3 w-3 text-muted-foreground" />
+                            {deletingChecklistItemId === item.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3 w-3 text-muted-foreground" />
+                            )}
                           </Button>
                         </div>
                       ))}

@@ -162,7 +162,7 @@ export default function Chat() {
         wsRef.current = null;
       }
     };
-  }, [channelId, queryClient]);
+  }, [channelId, queryClient, toast]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });

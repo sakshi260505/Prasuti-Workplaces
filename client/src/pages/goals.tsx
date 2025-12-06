@@ -179,12 +179,20 @@ export default function Goals() {
 
   const handleEdit = (goal: GoalWithDetails) => {
     setEditingGoal(goal);
+    let formattedDueDate = "";
+    if (goal.dueDate) {
+      try {
+        formattedDueDate = format(new Date(goal.dueDate), "yyyy-MM-dd");
+      } catch {
+        formattedDueDate = "";
+      }
+    }
     setFormData({
       name: goal.name,
       description: goal.description || "",
       targetValue: goal.targetValue.toString(),
       unit: goal.unit || "tasks",
-      dueDate: goal.dueDate ? format(new Date(goal.dueDate), "yyyy-MM-dd") : "",
+      dueDate: formattedDueDate,
       status: (goal.status as "active" | "completed" | "archived") || "active",
     });
   };

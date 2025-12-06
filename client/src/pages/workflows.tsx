@@ -34,6 +34,7 @@ export default function Workflows() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [executingWorkflowId, setExecutingWorkflowId] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     name: "",
     description: "",
@@ -77,9 +78,11 @@ export default function Workflows() {
 
   const executeWorkflowMutation = useMutation({
     mutationFn: async (workflowId: string) => {
+      setExecutingWorkflowId(workflowId);
       return await apiRequest("POST", `/api/workflows/${workflowId}/execute`, {});
     },
     onSuccess: () => {
+      setExecutingWorkflowId(null);
       queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id, "workflows"] });
       toast({
         title: "Success",
@@ -87,6 +90,7 @@ export default function Workflows() {
       });
     },
     onError: (error: Error) => {
+      setExecutingWorkflowId(null);
       toast({
         title: "Error",
         description: error.message,
@@ -194,11 +198,11 @@ export default function Workflows() {
                       <Button
                         size="sm"
                         onClick={() => handleExecute(workflow.id)}
-                        disabled={!workflow.isActive || executeWorkflowMutation.isPending}
+                        disabled={!workflow.isActive || executingWorkflowId === workflow.id}
                         className="gap-1"
                         data-testid={`button-execute-${workflow.id}`}
                       >
-                        {executeWorkflowMutation.isPending ? (
+                        {executingWorkflowId === workflow.id ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
                         ) : (
                           <Play className="h-3 w-3" />
