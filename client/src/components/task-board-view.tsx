@@ -100,7 +100,7 @@ function SortableTaskCard({
           <div className="flex flex-wrap gap-1">
             {task.tags.map((tagData: any) => (
               <Badge
-                key={tagData.tagId}
+                key={tagData.id}
                 variant="secondary"
                 className="text-xs"
                 style={{

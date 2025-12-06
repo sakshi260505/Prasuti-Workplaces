@@ -204,7 +204,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })
       );
 
-      res.json(membersWithUsers);
+      // Filter out members with undefined users (in case user was deleted)
+      const validMembersWithUsers = membersWithUsers.filter(m => m.user !== undefined);
+
+      res.json(validMembersWithUsers);
     } catch (error) {
       console.error("Error fetching workspace members:", error);
       res.status(500).json({ message: "Failed to fetch workspace members" });
@@ -630,11 +633,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get additional details for each task
       const tasksWithDetails = await Promise.all(
         tasks.map(async (task) => {
-          const [assignee, creator, comments, subtasks] = await Promise.all([
+          const [assignee, creator, comments, subtasks, checklistItems] = await Promise.all([
             task.assigneeId ? storage.getUser(task.assigneeId) : null,
             storage.getUser(task.creatorId),
             storage.getTaskComments(task.id),
             storage.getTaskSubtasks(task.id),
+            storage.getTaskChecklistItems(task.id),
           ]);
 
           const commentsWithUsers = await Promise.all(
@@ -650,6 +654,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             creator,
             comments: commentsWithUsers,
             subtasks,
+            checklistItems,
           };
         })
       );

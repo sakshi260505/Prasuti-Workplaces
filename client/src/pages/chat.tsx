@@ -75,18 +75,30 @@ export default function Chat() {
     const maxReconnectAttempts = 5;
     let reconnectTimeout: NodeJS.Timeout | null = null;
     let hasShownError = false;
+    let isAborted = false;
 
     const connect = () => {
+      if (isAborted) return;
+      
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.close();
+      }
+      
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
       const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
 
       ws.onopen = () => {
+        if (isAborted) {
+          ws.close();
+          return;
+        }
         reconnectAttempts = 0;
         hasShownError = false;
         ws.send(JSON.stringify({ type: "subscribe_channel", channelId }));
       };
 
       ws.onmessage = (event) => {
+        if (isAborted) return;
         try {
           const data = JSON.parse(event.data);
           if (data.type === "new_message" && data.message) {
@@ -110,9 +122,11 @@ export default function Chat() {
       };
 
       ws.onclose = () => {
+        if (isAborted) return;
         if (reconnectAttempts < maxReconnectAttempts) {
           const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
           reconnectTimeout = setTimeout(() => {
+            if (isAborted) return;
             reconnectAttempts++;
             connect();
           }, delay);
@@ -132,11 +146,13 @@ export default function Chat() {
     connect();
 
     return () => {
+      isAborted = true;
       if (reconnectTimeout) {
         clearTimeout(reconnectTimeout);
       }
       if (wsRef.current) {
         wsRef.current.close();
+        wsRef.current = null;
       }
     };
   }, [channelId, queryClient, toast]);
