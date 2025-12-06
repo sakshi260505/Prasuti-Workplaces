@@ -439,7 +439,7 @@ export default function Home() {
         >
           <motion.div variants={itemVariants} className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <div className="h-14 w-14 rounded-2xl bg-gradient-primary flex items-center justify-center shadow-lg">
+              <div className="h-14 w-14 rounded-2xl bg-primary flex items-center justify-center shadow-lg">
                 <Sparkles className="h-7 w-7 text-white" />
               </div>
               <div>
