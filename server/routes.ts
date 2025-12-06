@@ -6,7 +6,6 @@ import { setupAuth, isAuthenticated } from "./replitAuth";
 import { formatDistanceToNow } from "date-fns";
 import OpenAI from "openai";
 
-// the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
 const openai = process.env.OPENAI_API_KEY 
   ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
   : null;
