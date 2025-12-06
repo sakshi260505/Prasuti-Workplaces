@@ -215,7 +215,7 @@ export default function Brain() {
                   data-testid={`link-conversation-${conv.id}`}
                 >
                   <div className="font-medium truncate">{conv.title}</div>
-                  {conv.updatedAt && (
+                  {conv.updatedAt && !isNaN(new Date(conv.updatedAt).getTime()) && (
                     <div className="text-xs text-muted-foreground">
                       {format(new Date(conv.updatedAt), "MMM d")}
                     </div>

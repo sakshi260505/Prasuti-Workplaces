@@ -521,7 +521,8 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                           placeholder="0"
                           value={task.timeEstimate || ""}
                           onChange={(e) => {
-                            const value = e.target.value ? parseInt(e.target.value) : null;
+                            const parsed = parseInt(e.target.value);
+                            const value = e.target.value && !isNaN(parsed) ? parsed : null;
                             updateTaskMutation.mutate({ timeEstimate: value });
                           }}
                           className="w-14 h-6 text-center text-xs"
