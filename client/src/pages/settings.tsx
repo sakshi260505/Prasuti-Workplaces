@@ -71,8 +71,13 @@ function MembersSection({ workspaceId }: { workspaceId: string }) {
     },
   });
 
+  const isValidEmail = (email: string): boolean => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
+  };
+
   const handleInvite = () => {
-    if (inviteEmail.trim() && inviteEmail.includes("@")) {
+    if (inviteEmail.trim() && isValidEmail(inviteEmail)) {
       inviteMutation.mutate(inviteEmail);
     }
   };
@@ -101,7 +106,7 @@ function MembersSection({ workspaceId }: { workspaceId: string }) {
         <Button
           size="sm"
           onClick={handleInvite}
-          disabled={inviteMutation.isPending || !inviteEmail.includes("@")}
+          disabled={inviteMutation.isPending || !isValidEmail(inviteEmail)}
           data-testid="button-send-invite"
         >
           <UserPlus className="h-3 w-3 mr-1.5" />

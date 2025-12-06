@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CheckCircle2, ListTodo, Users, BarChart3, Zap, Calendar, MessageSquare, Target, ArrowRight, Sparkles } from "lucide-react";
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 
 function useReducedMotion() {
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => {
@@ -48,19 +48,19 @@ function ParallaxSection({ children, speed = 0.5, reducedMotion = false }: { chi
   const ref = useRef<HTMLDivElement>(null);
   const [offset, setOffset] = useState(0);
 
+  const handleScroll = useCallback(() => {
+    if (ref.current) {
+      const scrolled = window.scrollY;
+      setOffset(scrolled * speed);
+    }
+  }, [speed]);
+
   useEffect(() => {
     if (reducedMotion) return;
-    
-    const handleScroll = () => {
-      if (ref.current) {
-        const scrolled = window.scrollY;
-        setOffset(scrolled * speed);
-      }
-    };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [speed, reducedMotion]);
+  }, [handleScroll, reducedMotion]);
 
   return (
     <div ref={ref} style={reducedMotion ? undefined : { transform: `translateY(${offset}px)` }}>
