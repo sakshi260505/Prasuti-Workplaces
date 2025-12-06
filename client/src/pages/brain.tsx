@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "wouter";
+import { useParams, Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -170,7 +170,7 @@ export default function Brain() {
   };
 
   return (
-    <div className="flex h-screen">
+    <div className="flex h-full">
       {/* Left Sidebar - Conversations */}
       <div className="w-60 border-r border-border flex flex-col bg-muted/20">
         <div className="p-4 border-b border-border">
@@ -203,10 +203,11 @@ export default function Brain() {
               </div>
             ) : (
               conversations.map((conv) => (
-                <button
+                <Link
                   key={conv.id}
-                  className="w-full text-left p-2 rounded-md hover-elevate text-sm"
-                  data-testid={`button-conversation-${conv.id}`}
+                  href={`/brain/${conv.id}`}
+                  className={`block w-full text-left p-2 rounded-md hover-elevate text-sm ${conversationId === conv.id ? "bg-primary/10" : ""}`}
+                  data-testid={`link-conversation-${conv.id}`}
                 >
                   <div className="font-medium truncate">{conv.title}</div>
                   {conv.updatedAt && (
@@ -214,7 +215,7 @@ export default function Brain() {
                       {format(new Date(conv.updatedAt), "MMM d")}
                     </div>
                   )}
-                </button>
+                </Link>
               ))
             )}
           </div>

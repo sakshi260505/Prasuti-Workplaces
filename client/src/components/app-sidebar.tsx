@@ -135,15 +135,13 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader className="border-b border-sidebar-border p-4">
         <div className="flex items-center justify-between gap-2">
-          <Link href="/">
-            <a className="flex items-center gap-2 hover-elevate rounded-md px-2 py-1.5" data-testid="link-home">
-              <div className="h-6 w-6 rounded bg-primary flex items-center justify-center text-primary-foreground font-semibold text-sm">
-                P
-              </div>
-              <span className="font-semibold text-sm truncate group-data-[collapsible=icon]:hidden">
-                {workspace?.name || "My Workspace"}
-              </span>
-            </a>
+          <Link href="/" className="flex items-center gap-2 hover-elevate rounded-md px-2 py-1.5" data-testid="link-home">
+            <div className="h-6 w-6 rounded bg-primary flex items-center justify-center text-primary-foreground font-semibold text-sm">
+              P
+            </div>
+            <span className="font-semibold text-sm truncate group-data-[collapsible=icon]:hidden">
+              {workspace?.name || "My Workspace"}
+            </span>
           </Link>
         </div>
       </SidebarHeader>
@@ -155,11 +153,9 @@ export function AppSidebar() {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <SidebarMenuButton asChild data-active={location === "/"}>
-                    <Link href="/">
-                      <a className="flex items-center gap-2" data-testid="link-dashboard">
-                        <Home className="h-4 w-4" />
-                        <span className="group-data-[collapsible=icon]:hidden">Home</span>
-                      </a>
+                    <Link href="/" className="flex items-center gap-2" data-testid="link-dashboard">
+                      <Home className="h-4 w-4" />
+                      <span className="group-data-[collapsible=icon]:hidden">Home</span>
                     </Link>
                   </SidebarMenuButton>
                 </TooltipTrigger>
@@ -170,11 +166,9 @@ export function AppSidebar() {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <SidebarMenuButton asChild data-active={location === "/inbox"}>
-                    <Link href="/inbox">
-                      <a className="flex items-center gap-2" data-testid="link-inbox">
-                        <Inbox className="h-4 w-4" />
-                        <span className="group-data-[collapsible=icon]:hidden">Inbox</span>
-                      </a>
+                    <Link href="/inbox" className="flex items-center gap-2" data-testid="link-inbox">
+                      <Inbox className="h-4 w-4" />
+                      <span className="group-data-[collapsible=icon]:hidden">Inbox</span>
                     </Link>
                   </SidebarMenuButton>
                 </TooltipTrigger>
@@ -187,11 +181,9 @@ export function AppSidebar() {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <SidebarMenuButton asChild data-active={location === "/tasks"}>
-                    <Link href="/tasks">
-                      <a className="flex items-center gap-2" data-testid="link-tasks">
-                        <CheckSquare className="h-4 w-4" />
-                        <span className="group-data-[collapsible=icon]:hidden">Tasks</span>
-                      </a>
+                    <Link href="/tasks" className="flex items-center gap-2" data-testid="link-tasks">
+                      <CheckSquare className="h-4 w-4" />
+                      <span className="group-data-[collapsible=icon]:hidden">Tasks</span>
                     </Link>
                   </SidebarMenuButton>
                 </TooltipTrigger>
@@ -204,11 +196,9 @@ export function AppSidebar() {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <SidebarMenuButton asChild data-active={location.startsWith("/chat")}>
-                    <Link href="/chat">
-                      <a className="flex items-center gap-2" data-testid="link-chat">
-                        <MessageSquare className="h-4 w-4" />
-                        <span className="group-data-[collapsible=icon]:hidden">Chat</span>
-                      </a>
+                    <Link href="/chat" className="flex items-center gap-2" data-testid="link-chat">
+                      <MessageSquare className="h-4 w-4" />
+                      <span className="group-data-[collapsible=icon]:hidden">Chat</span>
                     </Link>
                   </SidebarMenuButton>
                 </TooltipTrigger>
@@ -221,11 +211,9 @@ export function AppSidebar() {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <SidebarMenuButton asChild data-active={location.startsWith("/brain")}>
-                    <Link href="/brain">
-                      <a className="flex items-center gap-2" data-testid="link-brain">
-                        <Sparkles className="h-4 w-4" />
-                        <span className="group-data-[collapsible=icon]:hidden">Brain</span>
-                      </a>
+                    <Link href="/brain" className="flex items-center gap-2" data-testid="link-brain">
+                      <Sparkles className="h-4 w-4" />
+                      <span className="group-data-[collapsible=icon]:hidden">Brain</span>
                     </Link>
                   </SidebarMenuButton>
                 </TooltipTrigger>
@@ -238,11 +226,9 @@ export function AppSidebar() {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <SidebarMenuButton asChild data-active={location === "/goals"}>
-                    <Link href="/goals">
-                      <a className="flex items-center gap-2" data-testid="link-goals">
-                        <Target className="h-4 w-4" />
-                        <span className="group-data-[collapsible=icon]:hidden">Goals</span>
-                      </a>
+                    <Link href="/goals" className="flex items-center gap-2" data-testid="link-goals">
+                      <Target className="h-4 w-4" />
+                      <span className="group-data-[collapsible=icon]:hidden">Goals</span>
                     </Link>
                   </SidebarMenuButton>
                 </TooltipTrigger>
@@ -255,11 +241,9 @@ export function AppSidebar() {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <SidebarMenuButton asChild data-active={location.startsWith("/workflows")}>
-                    <Link href="/workflows">
-                      <a className="flex items-center gap-2" data-testid="link-workflows">
-                        <Zap className="h-4 w-4" />
-                        <span className="group-data-[collapsible=icon]:hidden">Workflows</span>
-                      </a>
+                    <Link href="/workflows" className="flex items-center gap-2" data-testid="link-workflows">
+                      <Zap className="h-4 w-4" />
+                      <span className="group-data-[collapsible=icon]:hidden">Workflows</span>
                     </Link>
                   </SidebarMenuButton>
                 </TooltipTrigger>
@@ -272,11 +256,9 @@ export function AppSidebar() {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <SidebarMenuButton asChild data-active={location === "/settings"}>
-                    <Link href="/settings">
-                      <a className="flex items-center gap-2" data-testid="link-settings">
-                        <Settings className="h-4 w-4" />
-                        <span className="group-data-[collapsible=icon]:hidden">Settings</span>
-                      </a>
+                    <Link href="/settings" className="flex items-center gap-2" data-testid="link-settings">
+                      <Settings className="h-4 w-4" />
+                      <span className="group-data-[collapsible=icon]:hidden">Settings</span>
                     </Link>
                   </SidebarMenuButton>
                 </TooltipTrigger>
@@ -300,14 +282,12 @@ export function AppSidebar() {
               {spaces.filter((s) => s.isFavorite).map((space) => (
                 <SidebarMenuItem key={space.id}>
                   <SidebarMenuButton asChild>
-                    <Link href={`/space/${space.id}`}>
-                      <a className="flex items-center gap-2" data-testid={`link-favorite-${space.id}`}>
-                        <div
-                          className="h-2 w-2 rounded-sm"
-                          style={{ backgroundColor: space.color || "#7B68EE" }}
-                        />
-                        <span className="truncate">{space.name}</span>
-                      </a>
+                    <Link href={`/space/${space.id}`} className="flex items-center gap-2" data-testid={`link-favorite-${space.id}`}>
+                      <div
+                        className="h-2 w-2 rounded-sm"
+                        style={{ backgroundColor: space.color || "#7B68EE" }}
+                      />
+                      <span className="truncate">{space.name}</span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -354,14 +334,12 @@ export function AppSidebar() {
                         </Button>
                       </CollapsibleTrigger>
                       <SidebarMenuButton asChild className="flex-1">
-                        <Link href={`/space/${space.id}`}>
-                          <a className="flex items-center gap-2 flex-1" data-testid={`link-space-${space.id}`}>
-                            <div
-                              className="h-2 w-2 rounded-sm shrink-0"
-                              style={{ backgroundColor: space.color || "#7B68EE" }}
-                            />
-                            <span className="truncate">{space.name}</span>
-                          </a>
+                        <Link href={`/space/${space.id}`} className="flex items-center gap-2 flex-1" data-testid={`link-space-${space.id}`}>
+                          <div
+                            className="h-2 w-2 rounded-sm shrink-0"
+                            style={{ backgroundColor: space.color || "#7B68EE" }}
+                          />
+                          <span className="truncate">{space.name}</span>
                         </Link>
                       </SidebarMenuButton>
                       <Button
@@ -439,11 +417,9 @@ export function AppSidebar() {
                                   {folder.lists?.map((list) => (
                                     <SidebarMenuSubItem key={list.id}>
                                       <SidebarMenuSubButton asChild>
-                                        <Link href={`/list/${list.id}`}>
-                                          <a className="flex items-center gap-2 pl-6" data-testid={`link-list-${list.id}`}>
-                                            <ListTodo className="h-3 w-3" />
-                                            <span className="truncate">{list.name}</span>
-                                          </a>
+                                        <Link href={`/list/${list.id}`} className="flex items-center gap-2 pl-6" data-testid={`link-list-${list.id}`}>
+                                          <ListTodo className="h-3 w-3" />
+                                          <span className="truncate">{list.name}</span>
                                         </Link>
                                       </SidebarMenuSubButton>
                                     </SidebarMenuSubItem>
@@ -456,11 +432,9 @@ export function AppSidebar() {
                         {space.lists?.map((list) => (
                           <SidebarMenuSubItem key={list.id}>
                             <SidebarMenuSubButton asChild>
-                              <Link href={`/list/${list.id}`}>
-                                <a className="flex items-center gap-2" data-testid={`link-list-${list.id}`}>
-                                  <ListTodo className="h-3 w-3" />
-                                  <span className="truncate">{list.name}</span>
-                                </a>
+                              <Link href={`/list/${list.id}`} className="flex items-center gap-2" data-testid={`link-list-${list.id}`}>
+                                <ListTodo className="h-3 w-3" />
+                                <span className="truncate">{list.name}</span>
                               </Link>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
@@ -518,21 +492,19 @@ export function AppSidebar() {
                     pendingTasks.map((task) => (
                       <SidebarMenuItem key={task.id}>
                         <SidebarMenuButton asChild>
-                          <Link href={`/tasks?task=${task.id}`}>
-                            <a className="flex items-center gap-2 w-full" data-testid={`link-task-${task.id}`}>
-                              <Circle
-                                className={`h-3 w-3 shrink-0 border-2 rounded-full ${statusIcons[task.status]}`}
-                              />
-                              <span className={`flex-1 truncate text-xs ${priorityColors[task.priority || 'normal']}`}>
-                                {task.name}
+                          <Link href={`/tasks?task=${task.id}`} className="flex items-center gap-2 w-full" data-testid={`link-task-${task.id}`}>
+                            <Circle
+                              className={`h-3 w-3 shrink-0 border-2 rounded-full ${statusIcons[task.status]}`}
+                            />
+                            <span className={`flex-1 truncate text-xs ${priorityColors[task.priority || 'normal']}`}>
+                              {task.name}
+                            </span>
+                            {task.dueDate && (
+                              <span className="text-[10px] text-muted-foreground shrink-0 flex items-center gap-0.5">
+                                <Clock className="h-2.5 w-2.5" />
+                                {format(new Date(task.dueDate), "MMM d")}
                               </span>
-                              {task.dueDate && (
-                                <span className="text-[10px] text-muted-foreground shrink-0 flex items-center gap-0.5">
-                                  <Clock className="h-2.5 w-2.5" />
-                                  {format(new Date(task.dueDate), "MMM d")}
-                                </span>
-                              )}
-                            </a>
+                            )}
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
@@ -541,10 +513,8 @@ export function AppSidebar() {
                   {myTasks.length > 10 && (
                     <SidebarMenuItem>
                       <SidebarMenuButton asChild>
-                        <Link href="/tasks">
-                          <a className="text-xs text-muted-foreground hover:text-foreground" data-testid="link-view-all-tasks">
-                            View all {myTasks.length} tasks
-                          </a>
+                        <Link href="/tasks" className="text-xs text-muted-foreground hover:text-foreground" data-testid="link-view-all-tasks">
+                          View all {myTasks.length} tasks
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>

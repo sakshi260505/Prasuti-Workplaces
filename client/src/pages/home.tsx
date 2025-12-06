@@ -533,10 +533,8 @@ export default function Home() {
                     <Flame className="h-5 w-5 text-orange-500" />
                     <h2 className="font-semibold">Today's Focus</h2>
                   </div>
-                  <Link href="/tasks">
-                    <a className="text-sm text-primary hover:underline flex items-center gap-1" data-testid="link-view-all-tasks">
-                      View all <ArrowRight className="h-3 w-3" />
-                    </a>
+                  <Link href="/tasks" className="text-sm text-primary hover:underline flex items-center gap-1" data-testid="link-view-all-tasks">
+                    View all <ArrowRight className="h-3 w-3" />
                   </Link>
                 </div>
                 <div className="p-4">
