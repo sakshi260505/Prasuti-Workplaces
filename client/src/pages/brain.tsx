@@ -76,7 +76,7 @@ export default function Brain() {
   });
 
   const { data: conversations = [], isLoading: conversationsLoading } = useQuery<BrainConversationWithMessages[]>({
-    queryKey: ["/api/brain/conversations"],
+    queryKey: ["/api/brain/conversations", workspace?.id],
     enabled: !!workspace,
   });
 
@@ -93,7 +93,7 @@ export default function Brain() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/brain/conversations"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/brain/conversations", workspace?.id] });
     },
     onError: (error: Error) => {
       toast({
@@ -112,10 +112,9 @@ export default function Brain() {
         role: "user",
       });
     },
-    onSuccess: () => {
-      if (conversationId) {
-        queryClient.invalidateQueries({ queryKey: ["/api/brain/conversations", conversationId] });
-      }
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/brain/conversations", variables.conversationId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/brain/conversations", workspace?.id] });
       setMessageInput("");
     },
     onError: (error: Error) => {
@@ -137,6 +136,7 @@ export default function Brain() {
 
     try {
       let targetConversationId = conversationId;
+      const shouldRedirect = !conversationId;
 
       if (!targetConversationId) {
         const newConversation = await createConversationMutation.mutateAsync(messageInput.slice(0, 50));
@@ -151,7 +151,8 @@ export default function Brain() {
         content: messageInput.trim(),
       });
 
-      if (!conversationId && targetConversationId) {
+      if (shouldRedirect && targetConversationId) {
+        await queryClient.invalidateQueries({ queryKey: ["/api/brain/conversations", targetConversationId] });
         setLocation(`/brain/${targetConversationId}`);
       }
     } catch (error: any) {

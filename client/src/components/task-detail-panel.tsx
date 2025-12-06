@@ -120,7 +120,8 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
 
   const addChecklistItemMutation = useMutation({
     mutationFn: async (content: string) => {
-      const position = checklistItems.length;
+      const currentItems = queryClient.getQueryData<ChecklistItem[]>(["/api/tasks", taskId, "checklist-items"]) || [];
+      const position = currentItems.length;
       return await apiRequest("POST", `/api/tasks/${taskId}/checklist-items`, { content, position });
     },
     onSuccess: () => {
@@ -331,7 +332,18 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
         const sessionMinutes = Math.round(totalSeconds / 60);
         if (totalSeconds >= 30) {
           const newTimeSpent = baseTimeSpentRef.current + sessionMinutes;
-          updateTaskMutateRef.current({ timeSpent: newTimeSpent });
+          try {
+            updateTaskMutateRef.current(
+              { timeSpent: newTimeSpent },
+              {
+                onError: (error: Error) => {
+                  console.error("Failed to save timer on panel close:", error);
+                },
+              }
+            );
+          } catch (error) {
+            console.error("Failed to save timer on panel close:", error);
+          }
         }
       }
       setIsTimerRunning(false);

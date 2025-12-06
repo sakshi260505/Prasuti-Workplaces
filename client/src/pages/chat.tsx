@@ -202,7 +202,7 @@ export default function Chat() {
     let currentDate: string | null = null;
 
     messages.forEach((message) => {
-      const dateLabel = getMessageDateLabel(message.createdAt!);
+      const dateLabel = getMessageDateLabel(message.createdAt || new Date());
       if (dateLabel !== currentDate) {
         currentDate = dateLabel;
         groups.push({ date: dateLabel, messages: [message] });
@@ -387,7 +387,7 @@ export default function Chat() {
                             : message.user?.email}
                         </span>
                         <span className="text-xs text-muted-foreground">
-                          {format(new Date(message.createdAt!), "h:mm a")}
+                          {format(new Date(message.createdAt || new Date()), "h:mm a")}
                         </span>
                       </div>
                       <p className="text-sm whitespace-pre-wrap" data-testid="text-message-content">
