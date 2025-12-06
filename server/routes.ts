@@ -132,10 +132,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/workspaces/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
       const workspace = await storage.getWorkspace(req.params.id);
       if (!workspace) {
         return res.status(404).json({ message: "Workspace not found" });
       }
+
+      const members = await storage.getWorkspaceMembers(req.params.id);
+      const isMember = members.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
       res.json(workspace);
     } catch (error) {
       console.error("Error fetching workspace:", error);
@@ -191,23 +203,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const members = await storage.getWorkspaceMembers(workspaceId);
       
-      // Verify user is a member of the workspace
       const isMember = members.some(m => m.userId === userId);
       if (!isMember) {
         return res.status(403).json({ message: "Access denied - not a workspace member" });
       }
       
-      const membersWithUsers = await Promise.all(
-        members.map(async (member) => {
-          const user = await storage.getUser(member.userId);
-          return { ...member, user };
-        })
-      );
+      const userIds = members.map(m => m.userId);
+      const usersMap = await storage.getUsersByIds(userIds);
+      
+      const membersWithUsers = members
+        .map(member => ({ ...member, user: usersMap.get(member.userId) }))
+        .filter(m => m.user !== undefined);
 
-      // Filter out members with undefined users (in case user was deleted)
-      const validMembersWithUsers = membersWithUsers.filter(m => m.user !== undefined);
-
-      res.json(validMembersWithUsers);
+      res.json(membersWithUsers);
     } catch (error) {
       console.error("Error fetching workspace members:", error);
       res.status(500).json({ message: "Failed to fetch workspace members" });
@@ -216,14 +224,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/workspaces/:id/members", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const actorId = req.user?.claims?.sub;
+      if (!actorId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
       const workspaceId = req.params.id;
-      const { userId, role = "member" } = req.body;
+      const { userId } = req.body;
       
       if (!userId) {
         return res.status(400).json({ message: "userId is required" });
       }
 
-      const member = await storage.addWorkspaceMember(workspaceId, userId, role);
+      const workspace = await storage.getWorkspace(workspaceId);
+      if (!workspace) {
+        return res.status(404).json({ message: "Workspace not found" });
+      }
+
+      const members = await storage.getWorkspaceMembers(workspaceId);
+      const actorMember = members.find(m => m.userId === actorId);
+      if (!actorMember || (actorMember.role !== 'owner' && actorMember.role !== 'admin')) {
+        return res.status(403).json({ message: "Only owners and admins can add members" });
+      }
+
+      const existingMember = members.find(m => m.userId === userId);
+      if (existingMember) {
+        return res.status(400).json({ message: "User is already a member of this workspace" });
+      }
+
+      const sanitizedRole = "member";
+
+      const member = await storage.addWorkspaceMember(workspaceId, userId, sanitizedRole);
       res.json(member);
     } catch (error: any) {
       console.error("Error adding workspace member:", error);
@@ -233,7 +264,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/workspaces/:id/members/:memberId", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const actorId = req.user?.claims?.sub;
+      if (!actorId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
       const { id: workspaceId, memberId } = req.params;
+
+      const workspace = await storage.getWorkspace(workspaceId);
+      if (!workspace) {
+        return res.status(404).json({ message: "Workspace not found" });
+      }
+
+      const members = await storage.getWorkspaceMembers(workspaceId);
+      const actorMember = members.find(m => m.userId === actorId);
+      if (!actorMember || (actorMember.role !== 'owner' && actorMember.role !== 'admin')) {
+        return res.status(403).json({ message: "Only owners and admins can remove members" });
+      }
+
+      const targetMember = members.find(m => m.id === memberId);
+      if (!targetMember) {
+        return res.status(404).json({ message: "Member not found" });
+      }
+
+      if (targetMember.role === 'owner') {
+        return res.status(400).json({ message: "Cannot remove the workspace owner" });
+      }
+
+      const adminCount = members.filter(m => m.role === 'admin' || m.role === 'owner').length;
+      if (targetMember.role === 'admin' && adminCount <= 1) {
+        return res.status(400).json({ message: "Cannot remove the last admin" });
+      }
+
       await storage.removeWorkspaceMember(workspaceId, memberId);
       res.status(204).send();
     } catch (error: any) {
@@ -264,11 +326,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const spaces = await storage.getWorkspaceSpaces(req.params.id);
 
-      // Get folders and lists for each space
       const spacesWithDetails = await Promise.all(
         spaces.map(async (space) => {
-          const folders = await storage.getSpaceFolders(space.id);
-          const spaceLists = await storage.getSpaceLists(space.id);
+          const [folders, spaceLists] = await Promise.all([
+            storage.getSpaceFolders(space.id),
+            storage.getSpaceLists(space.id),
+          ]);
 
           const foldersWithLists = await Promise.all(
             folders.map(async (folder) => {

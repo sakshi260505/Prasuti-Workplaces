@@ -82,6 +82,7 @@ function generateId(): string {
 export interface IStorage {
   // User operations
   getUser(id: string): Promise<User | undefined>;
+  getUsersByIds(ids: string[]): Promise<Map<string, User>>;
   upsertUser(user: UpsertUser): Promise<User>;
   updateUser(id: string, data: { firstName?: string; lastName?: string }): Promise<User | undefined>;
 
@@ -258,6 +259,17 @@ export class MemStorage implements IStorage {
 
   async getUser(id: string): Promise<User | undefined> {
     return this.users.get(id);
+  }
+
+  async getUsersByIds(ids: string[]): Promise<Map<string, User>> {
+    const result = new Map<string, User>();
+    for (const id of ids) {
+      const user = this.users.get(id);
+      if (user) {
+        result.set(id, user);
+      }
+    }
+    return result;
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
@@ -1178,6 +1190,16 @@ class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user || undefined;
+  }
+
+  async getUsersByIds(ids: string[]): Promise<Map<string, User>> {
+    const result = new Map<string, User>();
+    if (ids.length === 0) return result;
+    const userList = await db.select().from(users).where(inArray(users.id, ids));
+    for (const user of userList) {
+      result.set(user.id, user);
+    }
+    return result;
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
