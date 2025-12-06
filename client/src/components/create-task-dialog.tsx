@@ -110,7 +110,7 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
       parentTaskId,
       priority,
       status,
-      dueDate: dueDate ? dueDate.toISOString() : undefined,
+      dueDate: dueDate || undefined,
       timeEstimate: timeEstimate ? parseInt(timeEstimate) : undefined,
       assigneeIds: selectedAssignees.length > 0 ? selectedAssignees : undefined,
     });
