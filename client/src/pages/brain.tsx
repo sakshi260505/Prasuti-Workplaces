@@ -76,7 +76,7 @@ export default function Brain() {
   });
 
   const { data: conversations = [], isLoading: conversationsLoading } = useQuery<BrainConversationWithMessages[]>({
-    queryKey: ["/api/brain/conversations", workspace?.id],
+    queryKey: ["/api/brain/conversations"],
     enabled: !!workspace,
   });
 
@@ -93,7 +93,7 @@ export default function Brain() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/brain/conversations", workspace?.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/brain/conversations"] });
     },
     onError: (error: Error) => {
       toast({
@@ -114,7 +114,7 @@ export default function Brain() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/brain/conversations", variables.conversationId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/brain/conversations", workspace?.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/brain/conversations"] });
       setMessageInput("");
     },
     onError: (error: Error) => {
