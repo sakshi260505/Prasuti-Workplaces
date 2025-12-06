@@ -417,6 +417,18 @@ export class MemStorage implements IStorage {
   }
 
   async deleteSpace(id: string): Promise<void> {
+    // Cascade delete folders in this space
+    const folders = await this.getSpaceFolders(id);
+    for (const folder of folders) {
+      await this.deleteFolder(folder.id);
+    }
+    
+    // Cascade delete lists directly in this space
+    const lists = await this.getSpaceLists(id);
+    for (const list of lists) {
+      await this.deleteList(list.id);
+    }
+    
     this.spaces.delete(id);
   }
 
@@ -443,6 +455,12 @@ export class MemStorage implements IStorage {
   }
 
   async deleteFolder(id: string): Promise<void> {
+    // Cascade delete lists in this folder
+    const lists = await this.getFolderLists(id);
+    for (const list of lists) {
+      await this.deleteList(list.id);
+    }
+    
     this.folders.delete(id);
   }
 
@@ -477,6 +495,19 @@ export class MemStorage implements IStorage {
   }
 
   async deleteList(id: string): Promise<void> {
+    // Cascade delete tasks in this list
+    const tasks = await this.getListTasks(id);
+    for (const task of tasks) {
+      await this.deleteTask(task.id);
+    }
+    
+    // Delete custom fields for this list
+    const customFields = Array.from(this.customFields.values())
+      .filter(cf => cf.listId === id);
+    for (const cf of customFields) {
+      await this.deleteCustomField(cf.id);
+    }
+    
     this.lists.delete(id);
   }
 
@@ -565,6 +596,59 @@ export class MemStorage implements IStorage {
   }
 
   async deleteTask(id: string): Promise<void> {
+    // Cascade delete subtasks first
+    const subtasks = await this.getTaskSubtasks(id);
+    for (const subtask of subtasks) {
+      await this.deleteTask(subtask.id);
+    }
+    
+    // Delete task comments
+    const comments = await this.getTaskComments(id);
+    for (const comment of comments) {
+      await this.deleteComment(comment.id);
+    }
+    
+    // Delete checklist items
+    const checklistItems = await this.getTaskChecklistItems(id);
+    for (const item of checklistItems) {
+      await this.deleteChecklistItem(item.id);
+    }
+    
+    // Delete task tags
+    const taskTagEntries = Array.from(this.taskTags.entries())
+      .filter(([_, tt]) => tt.taskId === id);
+    for (const [key] of taskTagEntries) {
+      this.taskTags.delete(key);
+    }
+    
+    // Delete task assignees
+    const taskAssigneeEntries = Array.from(this.taskAssigneesMap.entries())
+      .filter(([_, ta]) => ta.taskId === id);
+    for (const [key] of taskAssigneeEntries) {
+      this.taskAssigneesMap.delete(key);
+    }
+    
+    // Delete task dependencies (both directions)
+    const dependencyEntries = Array.from(this.taskDependencies.entries())
+      .filter(([_, td]) => td.taskId === id || td.dependsOnTaskId === id);
+    for (const [key] of dependencyEntries) {
+      this.taskDependencies.delete(key);
+    }
+    
+    // Delete custom field values for this task
+    const customFieldValueEntries = Array.from(this.customFieldValues.entries())
+      .filter(([_, cfv]) => cfv.taskId === id);
+    for (const [key] of customFieldValueEntries) {
+      this.customFieldValues.delete(key);
+    }
+    
+    // Delete goal task associations
+    const goalTaskEntries = Array.from(this.goalTasks.entries())
+      .filter(([_, gt]) => gt.taskId === id);
+    for (const [key] of goalTaskEntries) {
+      this.goalTasks.delete(key);
+    }
+    
     this.tasks.delete(id);
   }
 
@@ -615,7 +699,7 @@ export class MemStorage implements IStorage {
   async getListCustomFields(listId: string): Promise<CustomField[]> {
     return Array.from(this.customFields.values())
       .filter(f => f.listId === listId)
-      .sort((a, b) => a.createdAt!.getTime() - b.createdAt!.getTime());
+      .sort((a, b) => (a.createdAt?.getTime() || 0) - (b.createdAt?.getTime() || 0));
   }
 
   async setCustomFieldValue(valueData: InsertCustomFieldValue): Promise<CustomFieldValue> {
