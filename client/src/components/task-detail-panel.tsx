@@ -351,7 +351,20 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
     }
   }, [open, taskId]);
 
-  if (!task && !isLoading) return null;
+  if (!task && !isLoading) {
+    return (
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent
+          className="sm:max-w-[400px] p-0 flex flex-col"
+          data-testid="panel-task-detail"
+        >
+          <div className="flex items-center justify-center h-full">
+            <div className="text-sm text-muted-foreground">Task not found</div>
+          </div>
+        </SheetContent>
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

@@ -531,25 +531,23 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <Tooltip>
               <TooltipTrigger asChild>
-                <SidebarMenuButton asChild>
-                  <a
-                    href="/api/logout"
-                    className="flex items-center gap-2 w-full"
-                    data-testid="button-logout"
-                  >
-                    <Avatar className="h-7 w-7">
-                      <AvatarImage src={user?.profileImageUrl || ""} />
-                      <AvatarFallback className="text-xs">{getUserInitials(user)}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex flex-col flex-1 min-w-0 group-data-[collapsible=icon]:hidden">
-                      <span className="text-xs font-medium truncate">
-                        {user?.firstName || user?.lastName
-                          ? `${user.firstName || ""} ${user.lastName || ""}`.trim()
-                          : user?.email || "User"}
-                      </span>
-                    </div>
-                    <LogOut className="h-3 w-3 shrink-0 group-data-[collapsible=icon]:hidden" />
-                  </a>
+                <SidebarMenuButton
+                  onClick={() => { window.location.href = '/api/logout'; }}
+                  className="flex items-center gap-2 w-full cursor-pointer"
+                  data-testid="button-logout"
+                >
+                  <Avatar className="h-7 w-7">
+                    <AvatarImage src={user?.profileImageUrl || ""} />
+                    <AvatarFallback className="text-xs">{getUserInitials(user)}</AvatarFallback>
+                  </Avatar>
+                  <div className="flex flex-col flex-1 min-w-0 group-data-[collapsible=icon]:hidden">
+                    <span className="text-xs font-medium truncate">
+                      {user?.firstName || user?.lastName
+                        ? `${user.firstName || ""} ${user.lastName || ""}`.trim()
+                        : user?.email || "User"}
+                    </span>
+                  </div>
+                  <LogOut className="h-3 w-3 shrink-0 group-data-[collapsible=icon]:hidden" />
                 </SidebarMenuButton>
               </TooltipTrigger>
               <TooltipContent side="right">

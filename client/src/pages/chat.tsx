@@ -19,7 +19,7 @@ import type { ChatChannelWithDetails, ChatMessageWithUser, User } from "@shared/
 
 export default function Chat() {
   const params = useParams();
-  const channelId = params.id as string;
+  const channelId = params.id && typeof params.id === 'string' ? params.id : undefined;
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const messagesEndRef = useRef<HTMLDivElement>(null);

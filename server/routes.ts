@@ -108,7 +108,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(workspace);
     } catch (error: any) {
       console.error("Error creating workspace:", error);
-      res.status(400).json({ message: error.message || "Failed to create workspace" });
+      if (error.name === 'ZodError') {
+        res.status(400).json({ message: error.message || "Validation failed" });
+      } else {
+        res.status(500).json({ message: error.message || "Failed to create workspace" });
+      }
     }
   });
 
@@ -261,7 +265,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(member);
     } catch (error: any) {
       console.error("Error adding workspace member:", error);
-      res.status(400).json({ message: error.message || "Failed to add member" });
+      if (error.name === 'ZodError') {
+        res.status(400).json({ message: error.message || "Validation failed" });
+      } else {
+        res.status(500).json({ message: error.message || "Failed to add member" });
+      }
     }
   });
 
@@ -303,7 +311,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error: any) {
       console.error("Error removing workspace member:", error);
-      res.status(400).json({ message: error.message || "Failed to remove member" });
+      if (error.name === 'ZodError') {
+        res.status(400).json({ message: error.message || "Validation failed" });
+      } else {
+        res.status(500).json({ message: error.message || "Failed to remove member" });
+      }
     }
   });
 
@@ -603,7 +615,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(space);
     } catch (error: any) {
       console.error("Error creating space:", error);
-      res.status(400).json({ message: error.message || "Failed to create space" });
+      if (error.name === 'ZodError') {
+        res.status(400).json({ message: error.message || "Validation failed" });
+      } else {
+        res.status(500).json({ message: error.message || "Failed to create space" });
+      }
     }
   });
 
@@ -1526,7 +1542,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(member);
     } catch (error: any) {
       console.error("Error adding channel member:", error);
-      res.status(400).json({ message: error.message || "Failed to add member" });
+      if (error.name === 'ZodError') {
+        res.status(400).json({ message: error.message || "Validation failed" });
+      } else {
+        res.status(500).json({ message: error.message || "Failed to add member" });
+      }
     }
   });
 
@@ -1539,6 +1559,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const data = insertChatMessageSchema.parse(req.body);
+      
+      // Verify channel exists
+      const channel = await storage.getChatChannel(data.channelId);
+      if (!channel) {
+        return res.status(404).json({ message: "Channel not found" });
+      }
       
       // Verify user is a member of the channel
       const members = await storage.getChannelMembers(data.channelId);
@@ -1560,7 +1586,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(messageWithUser);
     } catch (error: any) {
       console.error("Error creating chat message:", error);
-      res.status(400).json({ message: error.message || "Failed to create message" });
+      if (error.name === 'ZodError') {
+        res.status(400).json({ message: error.message || "Validation failed" });
+      } else {
+        res.status(500).json({ message: error.message || "Failed to create message" });
+      }
     }
   });
 
@@ -2165,7 +2195,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
-  function broadcastToList(listId: string, message: any) {
+  function broadcastToList(listId: string | null | undefined, message: any) {
+    if (!listId) return;
     wss.clients.forEach((client) => {
       const extClient = client as ExtWebSocket;
       if (extClient.listId === listId && extClient.readyState === WebSocket.OPEN) {

@@ -275,6 +275,15 @@ function WeeklyProgressChart({ tasks }: { tasks: TaskWithDetails[] }) {
 }
 
 function ActivityFeed({ activities }: { activities: any[] }) {
+  if (!activities || activities.length === 0) {
+    return (
+      <div className="text-center py-6 text-muted-foreground">
+        <Activity className="h-8 w-8 mx-auto mb-2 opacity-50" />
+        <p className="text-sm">No recent activity</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3">
       {activities.slice(0, 5).map((activity, index) => (
