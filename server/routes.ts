@@ -998,6 +998,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
         listId,
       };
       
+      // Verify user has access to the list's workspace
+      const list = await storage.getList(listId);
+      if (!list) {
+        return res.status(404).json({ message: "List not found" });
+      }
+      
+      let workspaceId: string | undefined;
+      if (list.spaceId) {
+        const space = await storage.getSpace(list.spaceId);
+        workspaceId = space?.workspaceId;
+      } else if (list.folderId) {
+        const folder = await storage.getFolder(list.folderId);
+        if (folder) {
+          const space = await storage.getSpace(folder.spaceId);
+          workspaceId = space?.workspaceId;
+        }
+      }
+      
+      if (workspaceId) {
+        const workspaceMembers = await storage.getWorkspaceMembers(workspaceId);
+        const isMember = workspaceMembers.some(m => m.userId === userId);
+        if (!isMember) {
+          return res.status(403).json({ message: "Access denied - not a workspace member" });
+        }
+      }
+      
       const task = await storage.createTask(taskData as any, userId);
 
       // Handle multiple assignees if provided
@@ -1057,11 +1083,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/tasks/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
       const body = req.body;
       
       // Get the original task to track listId changes
       const originalTask = await storage.getTask(req.params.id);
+      if (!originalTask) {
+        return res.status(404).json({ message: "Task not found" });
+      }
       const oldListId = originalTask?.listId;
+      
+      // Verify user has access to the task's workspace
+      const list = await storage.getList(originalTask.listId);
+      if (list) {
+        let workspaceId: string | undefined;
+        if (list.spaceId) {
+          const space = await storage.getSpace(list.spaceId);
+          workspaceId = space?.workspaceId;
+        } else if (list.folderId) {
+          const folder = await storage.getFolder(list.folderId);
+          if (folder) {
+            const space = await storage.getSpace(folder.spaceId);
+            workspaceId = space?.workspaceId;
+          }
+        }
+        
+        if (workspaceId) {
+          const workspaceMembers = await storage.getWorkspaceMembers(workspaceId);
+          const isMember = workspaceMembers.some(m => m.userId === userId);
+          if (!isMember) {
+            return res.status(403).json({ message: "Access denied - not a workspace member" });
+          }
+        }
+      }
       
       // Handle dueDate: convert string to Date, preserve null to clear, use undefined if not provided
       const parsedBody = {
@@ -1724,6 +1782,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const data = insertGoalSchema.parse(req.body);
+      
+      // Verify user is a member of the workspace
+      const workspaceMembers = await storage.getWorkspaceMembers(data.workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+      
       const goal = await storage.createGoal(data, userId);
       res.json(goal);
     } catch (error: any) {
@@ -1734,7 +1800,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/workspaces/:workspaceId/goals", isAuthenticated, async (req: AuthRequest, res) => {
     try {
-      const goals = await storage.getWorkspaceGoals(req.params.workspaceId);
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const workspaceId = req.params.workspaceId;
+      
+      // Verify user is a member of the workspace
+      const workspaceMembers = await storage.getWorkspaceMembers(workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
+      const goals = await storage.getWorkspaceGoals(workspaceId);
       res.json(goals);
     } catch (error) {
       console.error("Error fetching goals:", error);
@@ -1744,10 +1824,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/goals/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
       const goal = await storage.getGoal(req.params.id);
       if (!goal) {
         return res.status(404).json({ message: "Goal not found" });
       }
+
+      // Verify user is a member of the workspace
+      const workspaceMembers = await storage.getWorkspaceMembers(goal.workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
       res.json(goal);
     } catch (error) {
       console.error("Error fetching goal:", error);
@@ -1757,10 +1850,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/goals/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
-      const goal = await storage.updateGoal(req.params.id, req.body);
-      if (!goal) {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      // First get the goal to check workspace membership
+      const existingGoal = await storage.getGoal(req.params.id);
+      if (!existingGoal) {
         return res.status(404).json({ message: "Goal not found" });
       }
+
+      // Verify user is a member of the workspace
+      const workspaceMembers = await storage.getWorkspaceMembers(existingGoal.workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
+      const goal = await storage.updateGoal(req.params.id, req.body);
       res.json(goal);
     } catch (error: any) {
       console.error("Error updating goal:", error);
@@ -1770,6 +1878,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/goals/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      // First get the goal to check workspace membership
+      const goal = await storage.getGoal(req.params.id);
+      if (!goal) {
+        return res.status(404).json({ message: "Goal not found" });
+      }
+
+      // Verify user is a member of the workspace
+      const workspaceMembers = await storage.getWorkspaceMembers(goal.workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
       await storage.deleteGoal(req.params.id);
       res.json({ message: "Goal deleted" });
     } catch (error) {
