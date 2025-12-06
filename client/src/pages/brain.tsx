@@ -24,7 +24,8 @@ import {
   Image as ImageIcon,
   Clock,
   Lightbulb,
-  ChevronRight
+  ChevronRight,
+  Loader2
 } from "lucide-react";
 import { SiSlack, SiGooglecalendar, SiNotion } from "react-icons/si";
 import { apiRequest } from "@/lib/queryClient";
