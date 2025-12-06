@@ -276,7 +276,7 @@ export default function Goals() {
                             <Button
                               size="icon"
                               variant="ghost"
-                              className="h-6 w-6 shrink-0"
+                              className="shrink-0"
                               onClick={() => handleDelete(goal.id)}
                               data-testid={`button-delete-goal-${goal.id}`}
                             >
@@ -285,18 +285,18 @@ export default function Goals() {
                           </div>
 
                           <div className="space-y-1">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="text-muted-foreground">
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="text-muted-foreground" data-testid={`text-goal-progress-${goal.id}`}>
                                 {goal.currentValue} / {goal.targetValue} {goal.unit}
                               </span>
-                              <span className="font-medium">{getProgress(goal)}%</span>
+                              <span className="font-medium" data-testid={`text-goal-percent-${goal.id}`}>{getProgress(goal)}%</span>
                             </div>
-                            <Progress value={getProgress(goal)} className="h-1.5" />
+                            <Progress value={getProgress(goal)} className="h-1.5" data-testid={`progress-goal-${goal.id}`} />
                           </div>
 
                           <div className="flex items-center gap-1.5 flex-wrap">
                             {goal.dueDate && (
-                              <Badge variant="outline" className="text-xs gap-1">
+                              <Badge variant="outline" className="text-xs gap-1" data-testid={`badge-goal-due-${goal.id}`}>
                                 <Calendar className="h-2.5 w-2.5" />
                                 {format(new Date(goal.dueDate), "MMM d, yyyy")}
                               </Badge>
@@ -304,7 +304,6 @@ export default function Goals() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="h-6 text-xs"
                               onClick={() => handleEdit(goal)}
                               data-testid={`button-edit-goal-${goal.id}`}
                             >
@@ -337,16 +336,60 @@ export default function Goals() {
                             <Button
                               size="icon"
                               variant="ghost"
-                              className="h-6 w-6 shrink-0"
+                              className="shrink-0"
                               onClick={() => handleDelete(goal.id)}
                               data-testid={`button-delete-goal-${goal.id}`}
                             >
                               <Trash2 className="h-3 w-3" />
                             </Button>
                           </div>
-                          <div className="text-xs text-muted-foreground">
+                          <div className="text-xs text-muted-foreground" data-testid={`text-completed-goal-progress-${goal.id}`}>
                             {goal.currentValue} / {goal.targetValue} {goal.unit}
                           </div>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {archivedGoals.length > 0 && (
+                <div className="mt-3">
+                  <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide px-1 mb-1.5">
+                    Archived — {archivedGoals.length}
+                  </h2>
+                  <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+                    {archivedGoals.map((goal) => (
+                      <Card key={goal.id} className="p-3 hover-elevate opacity-60" data-testid={`card-goal-${goal.id}`}>
+                        <div className="space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                <h3 className="text-sm font-semibold truncate">{goal.name}</h3>
+                              </div>
+                            </div>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="shrink-0"
+                              onClick={() => handleDelete(goal.id)}
+                              data-testid={`button-delete-goal-${goal.id}`}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                          <div className="text-xs text-muted-foreground" data-testid={`text-archived-goal-progress-${goal.id}`}>
+                            {goal.currentValue} / {goal.targetValue} {goal.unit}
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleEdit(goal)}
+                            data-testid={`button-edit-goal-${goal.id}`}
+                          >
+                            Edit
+                          </Button>
                         </div>
                       </Card>
                     ))}
@@ -444,7 +487,7 @@ export default function Goals() {
                 <Label htmlFor="status" className="text-xs">Status</Label>
                 <Select
                   value={formData.status}
-                  onValueChange={(value: any) => setFormData({ ...formData, status: value })}
+                  onValueChange={(value: "active" | "completed" | "archived") => setFormData({ ...formData, status: value })}
                 >
                   <SelectTrigger className="h-8 text-sm" data-testid="select-goal-status">
                     <SelectValue />
@@ -495,10 +538,11 @@ export default function Goals() {
             <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
             <AlertDialogAction 
               onClick={confirmDelete}
+              disabled={deleteGoalMutation.isPending}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               data-testid="button-confirm-delete"
             >
-              Delete
+              {deleteGoalMutation.isPending ? "Deleting..." : "Delete"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

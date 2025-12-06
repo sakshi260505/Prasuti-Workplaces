@@ -479,6 +479,7 @@ export default function Settings() {
                     <p className="text-xs text-muted-foreground">
                       Adjust spacing and element sizes
                     </p>
+                    {/* TODO: Implement density settings functionality - currently visual only */}
                     <div className="grid grid-cols-3 gap-2 mt-2">
                       <Button variant="outline" size="sm" data-testid="button-density-compact">
                         Compact
