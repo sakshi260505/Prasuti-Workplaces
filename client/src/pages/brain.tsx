@@ -185,7 +185,6 @@ export default function Brain() {
             <Button
               size="icon"
               variant="ghost"
-              className="h-7 w-7"
               onClick={() => createConversationMutation.mutate("New Conversation")}
               data-testid="button-new-conversation"
             >
