@@ -96,9 +96,16 @@ export default function Goals() {
 
   const updateGoalMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: typeof formData }) => {
+      let parsedTargetValue: number | undefined = undefined;
+      if (data.targetValue) {
+        parsedTargetValue = parseInt(data.targetValue, 10);
+        if (isNaN(parsedTargetValue) || parsedTargetValue <= 0) {
+          throw new Error("Target value must be a valid positive number");
+        }
+      }
       return await apiRequest("PATCH", `/api/goals/${id}`, {
         ...data,
-        targetValue: data.targetValue ? parseInt(data.targetValue, 10) : undefined,
+        targetValue: parsedTargetValue,
       });
     },
     onSuccess: () => {

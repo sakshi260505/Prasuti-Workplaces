@@ -205,7 +205,8 @@ function QuickTaskItem({
               className={cn(
                 "text-[10px] px-1.5 py-0",
                 task.priority === "urgent" && "border-red-500 text-red-500",
-                task.priority === "high" && "border-orange-500 text-orange-500"
+                task.priority === "high" && "border-orange-500 text-orange-500",
+                task.priority === "low" && "border-gray-400 text-gray-400"
               )}
             >
               {task.priority}

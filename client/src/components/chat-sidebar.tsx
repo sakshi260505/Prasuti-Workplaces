@@ -62,10 +62,18 @@ export function ChatSidebar() {
   }, [workspace?.id, form]);
 
   const onSubmit = async (data: InsertChatChannel) => {
+    if (!workspace?.id) {
+      toast({
+        title: "Error",
+        description: "No workspace found. Please try again.",
+        variant: "destructive",
+      });
+      return;
+    }
     try {
       await apiRequest("POST", "/api/chat/channels", {
         ...data,
-        workspaceId: workspace?.id,
+        workspaceId: workspace.id,
       });
 
       queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id, "chat/channels"] });
