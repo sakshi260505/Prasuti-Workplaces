@@ -159,6 +159,11 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
               data-testid="input-task-name"
               autoFocus
             />
+            {!name.trim() && (
+              <p className="text-xs text-muted-foreground" data-testid="hint-task-name">
+                Task name is required
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">

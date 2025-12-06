@@ -180,6 +180,7 @@ function QuickTaskItem({
         isDone && "opacity-50"
       )}
       onClick={() => onTaskClick(task.id)}
+      data-testid={`quick-task-item-${task.id}`}
     >
       <Checkbox
         checked={isDone}

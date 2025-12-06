@@ -369,6 +369,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                 <Select
                   value={task.status}
                   onValueChange={(value) => updateTaskMutation.mutate({ status: value })}
+                  disabled={updateTaskMutation.isPending}
                 >
                   <SelectTrigger className="w-auto" data-testid="select-status">
                     <SelectValue />
@@ -384,6 +385,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                 <Select
                   value={task.priority || "normal"}
                   onValueChange={(value) => updateTaskMutation.mutate({ priority: value })}
+                  disabled={updateTaskMutation.isPending}
                 >
                   <SelectTrigger className="w-auto" data-testid="select-priority">
                     <SelectValue />
