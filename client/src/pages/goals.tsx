@@ -61,7 +61,7 @@ export default function Goals() {
   });
 
   const { data: goals = [], isLoading } = useQuery<GoalWithDetails[]>({
-    queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "goals"],
+    queryKey: ["/api/workspaces", workspace?.id, "goals"],
     enabled: !!workspace,
   });
 
@@ -77,7 +77,7 @@ export default function Goals() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "goals"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id, "goals"] });
       setCreateDialogOpen(false);
       resetForm();
       toast({
@@ -102,7 +102,7 @@ export default function Goals() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "goals"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id, "goals"] });
       setEditingGoal(null);
       resetForm();
       toast({
@@ -124,7 +124,7 @@ export default function Goals() {
       return await apiRequest("DELETE", `/api/goals/${id}`, {});
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "goals"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id, "goals"] });
       toast({
         title: "Success",
         description: "Goal deleted successfully",

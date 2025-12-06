@@ -51,7 +51,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
   baseTimeSpentRef.current = baseTimeSpent;
 
   const { data: task, isLoading } = useQuery<TaskWithDetails>({
-    queryKey: ["/api/tasks", taskId || "no-task"],
+    queryKey: ["/api/tasks", taskId],
     enabled: !!taskId && open,
   });
 

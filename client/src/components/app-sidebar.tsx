@@ -89,12 +89,12 @@ export function AppSidebar() {
   });
 
   const { data: spaces = [] } = useQuery<SpaceWithDetails[]>({
-    queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "spaces"],
+    queryKey: ["/api/workspaces", workspace?.id, "spaces"],
     enabled: !!workspace,
   });
 
   const { data: myTasks = [] } = useQuery<Task[]>({
-    queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "my-tasks"],
+    queryKey: ["/api/workspaces", workspace?.id, "my-tasks"],
     enabled: !!workspace,
   });
 

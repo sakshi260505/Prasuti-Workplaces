@@ -41,7 +41,7 @@ export function ChatSidebar() {
   });
 
   const { data: channels = [] } = useQuery<ChatChannel[]>({
-    queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "chat/channels"],
+    queryKey: ["/api/workspaces", workspace?.id, "chat/channels"],
     enabled: !!workspace,
   });
 
@@ -68,7 +68,7 @@ export function ChatSidebar() {
         workspaceId: workspace?.id,
       });
 
-      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "chat/channels"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id, "chat/channels"] });
       setCreateDialogOpen(false);
       form.reset();
 

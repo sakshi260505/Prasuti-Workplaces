@@ -27,7 +27,7 @@ export default function Inbox() {
   });
 
   const { data: myTasks = [], isLoading: tasksLoading } = useQuery<TaskWithDetails[]>({
-    queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "my-tasks"],
+    queryKey: ["/api/workspaces", workspace?.id, "my-tasks"],
     enabled: !!workspace,
   });
 
@@ -38,7 +38,7 @@ export default function Inbox() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "my-tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/workspaces", workspace?.id, "my-tasks"] });
     },
     onError: (error: Error) => {
       toast({

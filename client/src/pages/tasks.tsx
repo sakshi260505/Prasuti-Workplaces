@@ -252,12 +252,12 @@ export default function Tasks() {
   });
 
   const { data: allTasks = [], isLoading: tasksLoading } = useQuery<TaskWithDetails[]>({
-    queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "all-tasks"],
+    queryKey: ["/api/workspaces", workspace?.id, "all-tasks"],
     enabled: !!workspace,
   });
 
   const { data: spaces = [] } = useQuery<Space[]>({
-    queryKey: ["/api/workspaces", workspace?.id || "no-workspace", "spaces"],
+    queryKey: ["/api/workspaces", workspace?.id, "spaces"],
     enabled: !!workspace,
   });
 
