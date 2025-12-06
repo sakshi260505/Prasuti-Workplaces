@@ -582,7 +582,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Space routes
   app.post("/api/spaces", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
       const data = insertSpaceSchema.parse(req.body);
+      
+      // Verify user is a member of the workspace
+      const workspaceMembers = await storage.getWorkspaceMembers(data.workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
       const space = await storage.createSpace(data);
       res.json(space);
     } catch (error: any) {
@@ -593,9 +606,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/spaces/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
       const space = await storage.getSpace(req.params.id);
       if (!space) {
         return res.status(404).json({ message: "Space not found" });
+      }
+
+      // Verify user is a member of the workspace
+      const workspaceMembers = await storage.getWorkspaceMembers(space.workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
       }
 
       const folders = await storage.getSpaceFolders(space.id);
@@ -621,10 +646,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/spaces/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
-      const updated = await storage.updateSpace(req.params.id, req.body);
-      if (!updated) {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const space = await storage.getSpace(req.params.id);
+      if (!space) {
         return res.status(404).json({ message: "Space not found" });
       }
+
+      // Verify user is a member of the workspace
+      const workspaceMembers = await storage.getWorkspaceMembers(space.workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
+      // Only allow updating specific fields
+      const { name, color, isPrivate, isFavorite } = req.body;
+      const updateData: { name?: string; color?: string; isPrivate?: boolean; isFavorite?: boolean } = {};
+      if (name !== undefined) updateData.name = name;
+      if (color !== undefined) updateData.color = color;
+      if (isPrivate !== undefined) updateData.isPrivate = isPrivate;
+      if (isFavorite !== undefined) updateData.isFavorite = isFavorite;
+
+      const updated = await storage.updateSpace(req.params.id, updateData);
       res.json(updated);
     } catch (error) {
       console.error("Error updating space:", error);
@@ -634,6 +681,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/spaces/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const space = await storage.getSpace(req.params.id);
+      if (!space) {
+        return res.status(404).json({ message: "Space not found" });
+      }
+
+      // Verify user is a member of the workspace
+      const workspaceMembers = await storage.getWorkspaceMembers(space.workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
       await storage.deleteSpace(req.params.id);
       res.json({ success: true });
     } catch (error) {
@@ -645,7 +709,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Folder routes
   app.post("/api/folders", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
       const data = insertFolderSchema.parse(req.body);
+      
+      // Verify space exists and user is a workspace member
+      const space = await storage.getSpace(data.spaceId);
+      if (!space) {
+        return res.status(404).json({ message: "Space not found" });
+      }
+
+      const workspaceMembers = await storage.getWorkspaceMembers(space.workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
       const folder = await storage.createFolder(data);
       res.json(folder);
     } catch (error: any) {
@@ -656,6 +738,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/folders/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const folder = await storage.getFolder(req.params.id);
+      if (!folder) {
+        return res.status(404).json({ message: "Folder not found" });
+      }
+
+      // Verify user is a workspace member through the space
+      const space = await storage.getSpace(folder.spaceId);
+      if (!space) {
+        return res.status(404).json({ message: "Space not found" });
+      }
+
+      const workspaceMembers = await storage.getWorkspaceMembers(space.workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
       await storage.deleteFolder(req.params.id);
       res.json({ success: true });
     } catch (error) {
@@ -667,7 +771,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // List routes
   app.post("/api/lists", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
       const data = insertListSchema.parse(req.body);
+      
+      // List must belong to either a space or a folder
+      if (data.spaceId) {
+        const space = await storage.getSpace(data.spaceId);
+        if (!space) {
+          return res.status(404).json({ message: "Space not found" });
+        }
+        const workspaceMembers = await storage.getWorkspaceMembers(space.workspaceId);
+        const isMember = workspaceMembers.some(m => m.userId === userId);
+        if (!isMember) {
+          return res.status(403).json({ message: "Access denied - not a workspace member" });
+        }
+      } else if (data.folderId) {
+        const folder = await storage.getFolder(data.folderId);
+        if (!folder) {
+          return res.status(404).json({ message: "Folder not found" });
+        }
+        const space = await storage.getSpace(folder.spaceId);
+        if (!space) {
+          return res.status(404).json({ message: "Space not found" });
+        }
+        const workspaceMembers = await storage.getWorkspaceMembers(space.workspaceId);
+        const isMember = workspaceMembers.some(m => m.userId === userId);
+        if (!isMember) {
+          return res.status(403).json({ message: "Access denied - not a workspace member" });
+        }
+      } else {
+        return res.status(400).json({ message: "List must have a spaceId or folderId" });
+      }
+
       const list = await storage.createList(data);
       res.json(list);
     } catch (error: any) {
@@ -678,10 +817,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/lists/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
       const list = await storage.getList(req.params.id);
       if (!list) {
         return res.status(404).json({ message: "List not found" });
       }
+
+      // Verify user is a workspace member through the space or folder
+      let workspaceId: string | undefined;
+      if (list.spaceId) {
+        const space = await storage.getSpace(list.spaceId);
+        workspaceId = space?.workspaceId;
+      } else if (list.folderId) {
+        const folder = await storage.getFolder(list.folderId);
+        if (folder) {
+          const space = await storage.getSpace(folder.spaceId);
+          workspaceId = space?.workspaceId;
+        }
+      }
+
+      if (workspaceId) {
+        const workspaceMembers = await storage.getWorkspaceMembers(workspaceId);
+        const isMember = workspaceMembers.some(m => m.userId === userId);
+        if (!isMember) {
+          return res.status(403).json({ message: "Access denied - not a workspace member" });
+        }
+      }
+
       res.json(list);
     } catch (error) {
       console.error("Error fetching list:", error);
@@ -731,6 +897,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/lists/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const list = await storage.getList(req.params.id);
+      if (!list) {
+        return res.status(404).json({ message: "List not found" });
+      }
+
+      // Verify user is a workspace member through the space or folder
+      let workspaceId: string | undefined;
+      if (list.spaceId) {
+        const space = await storage.getSpace(list.spaceId);
+        workspaceId = space?.workspaceId;
+      } else if (list.folderId) {
+        const folder = await storage.getFolder(list.folderId);
+        if (folder) {
+          const space = await storage.getSpace(folder.spaceId);
+          workspaceId = space?.workspaceId;
+        }
+      }
+
+      if (workspaceId) {
+        const workspaceMembers = await storage.getWorkspaceMembers(workspaceId);
+        const isMember = workspaceMembers.some(m => m.userId === userId);
+        if (!isMember) {
+          return res.status(403).json({ message: "Access denied - not a workspace member" });
+        }
+      }
+
       await storage.deleteList(req.params.id);
       res.json({ success: true });
     } catch (error) {
@@ -898,12 +1095,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/tasks/:id/assignees", isAuthenticated, async (req: AuthRequest, res) => {
     try {
       const assignees = await storage.getTaskAssignees(req.params.id);
-      const assigneesWithUsers = await Promise.all(
-        assignees.map(async (assignee) => {
-          const user = await storage.getUser(assignee.userId);
-          return { ...assignee, user };
-        })
-      );
+      
+      // Batch fetch all users to avoid N+1 query
+      const userIds = assignees.map(a => a.userId);
+      const usersMap = await storage.getUsersByIds(userIds);
+      
+      const assigneesWithUsers = assignees
+        .map(assignee => ({ ...assignee, user: usersMap.get(assignee.userId) }))
+        .filter(a => a.user !== undefined);
+      
       res.json(assigneesWithUsers);
     } catch (error) {
       console.error("Error fetching task assignees:", error);
@@ -919,12 +1119,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const assignees = await storage.setTaskAssignees(req.params.id, userIds);
-      const assigneesWithUsers = await Promise.all(
-        assignees.map(async (assignee) => {
-          const user = await storage.getUser(assignee.userId);
-          return { ...assignee, user };
-        })
-      );
+      
+      // Batch fetch all users to avoid N+1 query
+      const assigneeUserIds = assignees.map(a => a.userId);
+      const usersMap = await storage.getUsersByIds(assigneeUserIds);
+      
+      const assigneesWithUsers = assignees
+        .map(assignee => ({ ...assignee, user: usersMap.get(assignee.userId) }))
+        .filter(a => a.user !== undefined);
 
       // Broadcast via WebSocket
       const task = await storage.getTask(req.params.id);
