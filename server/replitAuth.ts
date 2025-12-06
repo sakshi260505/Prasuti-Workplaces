@@ -24,7 +24,8 @@ export function getSession() {
     throw new Error("SESSION_SECRET environment variable must be set");
   }
 
-  const sessionTtl = 7 * 24 * 60 * 60 * 1000;
+  const sessionTtlMs = 7 * 24 * 60 * 60 * 1000;
+  const sessionTtlSeconds = Math.floor(sessionTtlMs / 1000);
   
   let sessionStore;
   if (process.env.DATABASE_URL && process.env.DATABASE_URL.trim() !== '') {
@@ -32,14 +33,14 @@ export function getSession() {
     sessionStore = new pgStore({
       conString: process.env.DATABASE_URL,
       createTableIfMissing: false,
-      ttl: sessionTtl,
+      ttl: sessionTtlSeconds,
       tableName: "sessions",
     });
     console.log("✅ Using PostgreSQL session store");
   } else {
     const MemStore = MemoryStore(session);
     sessionStore = new MemStore({
-      checkPeriod: sessionTtl,
+      checkPeriod: sessionTtlMs,
     });
     console.warn("⚠️  Using in-memory session store - sessions will not persist across restarts");
   }
@@ -52,7 +53,7 @@ export function getSession() {
     cookie: {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      maxAge: sessionTtl,
+      maxAge: sessionTtlMs,
     },
   });
 }
