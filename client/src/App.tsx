@@ -32,25 +32,28 @@ function Router() {
     );
   }
 
+  if (!isAuthenticated) {
+    return (
+      <Switch>
+        <Route path="/" component={Landing} />
+        <Route component={NotFound} />
+      </Switch>
+    );
+  }
+
   return (
     <Switch>
-      {!isAuthenticated ? (
-        <Route path="/" component={Landing} />
-      ) : (
-        <>
-          <Route path="/" component={Home} />
-          <Route path="/inbox" component={Inbox} />
-          <Route path="/tasks" component={Tasks} />
-          <Route path="/chat/:id?" component={Chat} />
-          <Route path="/brain/:id?" component={Brain} />
-          <Route path="/goals" component={Goals} />
-          <Route path="/workflows" component={Workflows} />
-          <Route path="/workflows/:id" component={WorkflowDetail} />
-          <Route path="/list/:id" component={ListView} />
-          <Route path="/space/:id" component={SpaceView} />
-          <Route path="/settings" component={Settings} />
-        </>
-      )}
+      <Route path="/" component={Home} />
+      <Route path="/inbox" component={Inbox} />
+      <Route path="/tasks" component={Tasks} />
+      <Route path="/chat/:id?" component={Chat} />
+      <Route path="/brain/:id?" component={Brain} />
+      <Route path="/goals" component={Goals} />
+      <Route path="/workflows" component={Workflows} />
+      <Route path="/workflows/:id" component={WorkflowDetail} />
+      <Route path="/list/:id" component={ListView} />
+      <Route path="/space/:id" component={SpaceView} />
+      <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>
   );

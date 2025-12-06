@@ -40,6 +40,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
   const [currentSessionTime, setCurrentSessionTime] = useState(0);
   const [baseTimeSpent, setBaseTimeSpent] = useState(0); // Track persisted time locally
   const [newChecklistItem, setNewChecklistItem] = useState("");
+  const [localTimeEstimate, setLocalTimeEstimate] = useState<string>("");
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
   
   // Refs to track latest values for panel close effect (avoids stale closure)
@@ -63,6 +64,13 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
       setBaseTimeSpent(task.timeSpent || 0);
     }
   }, [task?.id, task?.timeSpent, isTimerRunning]);
+
+  // Sync local time estimate with task data
+  useEffect(() => {
+    if (task) {
+      setLocalTimeEstimate(task.timeEstimate !== null && task.timeEstimate !== undefined ? String(task.timeEstimate) : "");
+    }
+  }, [task?.id, task?.timeEstimate]);
 
   const updateTaskMutation = useMutation({
     mutationFn: async (data: { name?: string; description?: string; status?: string; priority?: string; dueDate?: Date | null; timeEstimate?: number | null; timeSpent?: number | null }) => {
@@ -519,11 +527,14 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
                           type="number"
                           min="0"
                           placeholder="0"
-                          value={task.timeEstimate || ""}
-                          onChange={(e) => {
-                            const parsed = parseInt(e.target.value);
-                            const value = e.target.value && !isNaN(parsed) ? parsed : null;
-                            updateTaskMutation.mutate({ timeEstimate: value });
+                          value={localTimeEstimate}
+                          onChange={(e) => setLocalTimeEstimate(e.target.value)}
+                          onBlur={() => {
+                            const parsed = parseInt(localTimeEstimate);
+                            const value = localTimeEstimate && !isNaN(parsed) ? parsed : null;
+                            if (value !== task.timeEstimate) {
+                              updateTaskMutation.mutate({ timeEstimate: value });
+                            }
                           }}
                           className="w-14 h-6 text-center text-xs"
                           data-testid="input-time-estimate"

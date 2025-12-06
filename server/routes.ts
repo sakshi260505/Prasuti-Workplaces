@@ -860,6 +860,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/lists/:id/tasks", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const list = await storage.getList(req.params.id);
+      if (!list) {
+        return res.status(404).json({ message: "List not found" });
+      }
+
+      if (list.spaceId) {
+        const space = await storage.getSpace(list.spaceId);
+        if (space) {
+          const members = await storage.getWorkspaceMembers(space.workspaceId);
+          const isMember = members.some(m => m.userId === userId);
+          if (!isMember) {
+            return res.status(403).json({ message: "Access denied - not a workspace member" });
+          }
+        }
+      }
+
       const tasks = await storage.getListTasks(req.params.id);
 
       // Get additional details for each task

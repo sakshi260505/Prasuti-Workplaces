@@ -92,6 +92,10 @@ export default function Chat() {
           ws.close();
           return;
         }
+        if (reconnectTimeout) {
+          clearTimeout(reconnectTimeout);
+          reconnectTimeout = null;
+        }
         reconnectAttempts = 0;
         hasShownError = false;
         ws.send(JSON.stringify({ type: "subscribe_channel", channelId }));
@@ -118,6 +122,9 @@ export default function Chat() {
             description: "Real-time updates may be delayed. Please refresh if messages don't appear.",
             variant: "destructive",
           });
+        }
+        if (ws.readyState !== WebSocket.CLOSED) {
+          ws.close();
         }
       };
 
