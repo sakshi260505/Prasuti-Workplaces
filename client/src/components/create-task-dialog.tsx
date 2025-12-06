@@ -285,7 +285,11 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
                         >
                           <Checkbox
                             checked={selectedAssignees.includes(member.userId)}
-                            onCheckedChange={(e) => e.stopPropagation?.()}
+                            onCheckedChange={(checked) => {
+                              if (checked !== "indeterminate") {
+                                toggleAssignee(member.userId);
+                              }
+                            }}
                             onClick={(e) => e.stopPropagation()}
                           />
                           <Avatar className="h-6 w-6">
