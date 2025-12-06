@@ -28,7 +28,13 @@ export class WorkflowExecutor {
           await this.executeTask(executionId, task);
         }
       } else {
-        await Promise.all(sortedTasks.map((task) => this.executeTask(executionId, task)));
+        const results = await Promise.allSettled(
+          sortedTasks.map((task) => this.executeTask(executionId, task))
+        );
+        const firstFailure = results.find((r) => r.status === "rejected");
+        if (firstFailure && firstFailure.status === "rejected") {
+          throw firstFailure.reason;
+        }
       }
 
       await this.storage.updateWorkflowExecution(executionId, {
@@ -45,11 +51,7 @@ export class WorkflowExecutor {
   }
 
   private async executeTask(executionId: string, task: WorkflowTask): Promise<void> {
-    const taskExecution = await this.storage.createTaskExecution({
-      workflowExecutionId: executionId,
-      workflowTaskId: task.id,
-      status: "pending",
-    });
+    const taskExecution = await this.storage.createTaskExecution(executionId, task.id);
 
     try {
       await this.storage.updateTaskExecution(taskExecution.id, {
