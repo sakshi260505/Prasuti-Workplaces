@@ -33,7 +33,9 @@ export function TaskCalendarView({ tasks, onTaskClick }: TaskCalendarViewProps) 
   const getTasksForDay = (day: Date) => {
     return tasks.filter((task) => {
       if (!task.dueDate) return false;
-      return isSameDay(new Date(task.dueDate), day);
+      const taskDate = new Date(task.dueDate);
+      if (isNaN(taskDate.getTime())) return false;
+      return isSameDay(taskDate, day);
     });
   };
 
