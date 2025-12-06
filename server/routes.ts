@@ -737,11 +737,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Task not found" });
       }
 
-      const [assignee, creator, comments, subtasks] = await Promise.all([
+      const [assignee, creator, comments, subtasks, checklistItems] = await Promise.all([
         task.assigneeId ? storage.getUser(task.assigneeId) : null,
         storage.getUser(task.creatorId),
         storage.getTaskComments(task.id),
         storage.getTaskSubtasks(task.id),
+        storage.getTaskChecklistItems(task.id),
       ]);
 
       const commentsWithUsers = await Promise.all(
@@ -757,6 +758,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         creator,
         comments: commentsWithUsers,
         subtasks,
+        checklistItems,
       });
     } catch (error) {
       console.error("Error fetching task:", error);
@@ -768,9 +770,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const body = req.body;
       
+      // Handle dueDate: convert string to Date, preserve null to clear, use undefined if not provided
       const parsedBody = {
         ...body,
-        dueDate: body.dueDate ? new Date(body.dueDate) : undefined,
+        dueDate: body.dueDate === null ? null : (body.dueDate ? new Date(body.dueDate) : undefined),
       };
 
       const data = updateTaskSchema.parse(parsedBody);
@@ -1361,7 +1364,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           // Generate AI response
           const completion = await openai.chat.completions.create({
-            model: "gpt-5",
+            model: "gpt-4o",
             messages: [
               {
                 role: "system",

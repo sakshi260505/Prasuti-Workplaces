@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import {
@@ -50,11 +50,16 @@ export function ChatSidebar() {
     defaultValues: {
       name: "",
       description: "",
-      workspaceId: workspace?.id || "",
+      workspaceId: "",
       isPrivate: false,
       isDirect: false,
     },
   });
+
+  // Update form workspaceId when workspace changes or becomes unavailable
+  useEffect(() => {
+    form.setValue("workspaceId", workspace?.id || "");
+  }, [workspace?.id, form]);
 
   const onSubmit = async (data: InsertChatChannel) => {
     try {
