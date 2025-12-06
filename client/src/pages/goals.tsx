@@ -68,10 +68,12 @@ export default function Goals() {
   const createGoalMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
       if (!workspace?.id) throw new Error("No workspace found");
+      const parsedTargetValue = parseInt(data.targetValue);
+      if (isNaN(parsedTargetValue)) throw new Error("Target value must be a valid number");
       return await apiRequest("POST", "/api/goals", {
         ...data,
         workspaceId: workspace.id,
-        targetValue: parseInt(data.targetValue),
+        targetValue: parsedTargetValue,
       });
     },
     onSuccess: () => {

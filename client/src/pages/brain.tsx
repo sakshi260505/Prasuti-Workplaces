@@ -30,7 +30,7 @@ import { SiSlack, SiGooglecalendar, SiNotion } from "react-icons/si";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import type { BrainConversationWithMessages, BrainMessage } from "@shared/schema";
+import type { BrainConversation, BrainConversationWithMessages, BrainMessage } from "@shared/schema";
 import { format } from "date-fns";
 
 const SUGGESTED_PROMPTS = [
@@ -85,8 +85,8 @@ export default function Brain() {
   });
 
   const createConversationMutation = useMutation({
-    mutationFn: async (title: string) => {
-      return await apiRequest("POST", "/api/brain/conversations", {
+    mutationFn: async (title: string): Promise<BrainConversation> => {
+      return await apiRequest<BrainConversation>("POST", "/api/brain/conversations", {
         title,
         workspaceId: workspace?.id,
       });
@@ -139,7 +139,7 @@ export default function Brain() {
 
       if (!targetConversationId) {
         const newConversation = await createConversationMutation.mutateAsync(messageInput.slice(0, 50));
-        targetConversationId = (newConversation as any).id;
+        targetConversationId = newConversation.id;
         if (!targetConversationId) {
           throw new Error("Failed to create conversation");
         }

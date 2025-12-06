@@ -775,6 +775,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const body = req.body;
       
+      // Get the original task to track listId changes
+      const originalTask = await storage.getTask(req.params.id);
+      const oldListId = originalTask?.listId;
+      
       // Handle dueDate: convert string to Date, preserve null to clear, use undefined if not provided
       const parsedBody = {
         ...body,
@@ -787,11 +791,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Task not found" });
       }
 
-      // Broadcast task update via WebSocket
+      // Broadcast task update via WebSocket to the new list
       broadcastToList(updated.listId, {
         type: "task_updated",
         task: updated,
       });
+      
+      // If listId changed, also broadcast to the old list so subscribers know the task moved
+      if (oldListId && oldListId !== updated.listId) {
+        broadcastToList(oldListId, {
+          type: "task_moved",
+          taskId: updated.id,
+          newListId: updated.listId,
+        });
+      }
 
       res.json(updated);
     } catch (error: any) {
