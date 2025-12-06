@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useParams, Link } from "wouter";
+import { useParams, Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -64,6 +64,7 @@ const CONNECTED_APPS = [
 export default function Brain() {
   const params = useParams();
   const conversationId = params.id as string | undefined;
+  const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -149,6 +150,10 @@ export default function Brain() {
         conversationId: targetConversationId,
         content: messageInput.trim(),
       });
+
+      if (!conversationId && targetConversationId) {
+        setLocation(`/brain/${targetConversationId}`);
+      }
     } catch (error: any) {
       toast({
         title: "Error",
