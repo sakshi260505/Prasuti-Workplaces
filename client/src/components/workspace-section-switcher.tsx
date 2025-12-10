@@ -40,7 +40,7 @@ export function WorkspaceSectionSwitcher() {
           <div key={section.id}>{content}</div>
         ) : (
           <Link key={section.id} href={section.path}>
-            <a>{content}</a>
+            {content}
           </Link>
         );
       })}
