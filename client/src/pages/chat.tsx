@@ -220,7 +220,7 @@ export default function Chat() {
   const QUICK_ACTIONS = [
     {
       title: "Track Tasks",
-      description: "Manage tasks, googly, and more",
+      description: "Manage tasks, goals, and more",
       icon: CheckSquare,
       color: "bg-purple-500/10 text-purple-600 dark:text-purple-400",
       testId: "action-track-tasks",
