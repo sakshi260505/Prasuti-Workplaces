@@ -19,9 +19,10 @@ A comprehensive task management application inspired by ClickUp, featuring works
 - ✅ Client-side auth utilities (useAuth hook, error handling)
 - ✅ TypeScript LSP errors resolved with proper optional vs null property handling
 - ✅ Unified storage defaults across MemStorage and DatabaseStorage
+- ✅ Prasuti Discovery Service integration for centralized configuration management
 
 ### Pending
-- ⏳ PostgreSQL database connection (DATABASE_URL environment variable needs configuration)
+- ⏳ Discovery Service deployment (service returns 503 when not running)
 
 ## Database Configuration
 
@@ -80,6 +81,8 @@ Located in `shared/schema.ts` with the following hierarchy:
 - `storage.ts`: IStorage interface, DatabaseStorage (PostgreSQL), and MemStorage (in-memory) implementations
 - `routes.ts`: Express API routes and WebSocket setup
 - `replitAuth.ts`: Replit Auth configuration (requires DATABASE_URL for session storage)
+- `discovery-client.ts`: Prasuti Discovery Service client for service registration and configuration
+- `config.ts`: Centralized configuration manager that fetches from Discovery Service
 
 ### Frontend (client/src/)
 - `App.tsx`: Main app with authentication routing
@@ -116,7 +119,47 @@ Both MemStorage and DatabaseStorage use identical defaults to ensure consistent 
 - **Nullable Fields**: Fields like `description`, `parentTaskId`, `assigneeId` are set to `null` when not provided
 - **Timestamp Management**: Database-managed timestamps (`createdAt`, `updatedAt`) are preserved in update operations
 
+## Discovery Service Integration
+
+### Overview
+The application integrates with Prasuti Discovery Service for centralized configuration management. This is a service-to-service integration that:
+
+1. **Registers the service** on startup with the discovery service
+2. **Fetches configurations** (DATABASE_URL, OPENAI_API_KEY, etc.) from the discovery service
+3. **Maintains heartbeat** via WebSocket for health monitoring
+4. **Handles graceful shutdown** with deregistration
+
+### Startup Sequence
+1. **Step 1**: Initialize Discovery Service and fetch configurations
+2. **Step 2**: Initialize Database using configs from Discovery Service
+3. **Step 3**: Initialize Storage (DatabaseStorage or MemStorage)
+4. **Step 4**: Register API routes and start server
+
+### Fallback Behavior
+If the Discovery Service is unavailable:
+- The service logs the failure and continues
+- Environment variables are used as fallback
+- All features remain functional
+
+### Configuration Keys
+The following configurations can be managed via Discovery Service:
+- `DATABASE_URL` - PostgreSQL connection string
+- `OPENAI_API_KEY` - OpenAI API key for Brain AI features
+- `SESSION_SECRET` - Session encryption secret
+- `ISSUER_URL` - OIDC issuer URL for authentication
+
+### Files
+- `server/discovery-client.ts` - Discovery Service client with registration, heartbeat, and config fetching
+- `server/config.ts` - Configuration manager that stores and provides configs
+
 ## Recent Changes
+
+### 2024-12-10 (Session 5)
+- ✅ Integrated Prasuti Discovery Service for centralized configuration management
+- ✅ Service registration with health monitoring via WebSocket heartbeats
+- ✅ Configuration fetching from discovery service at startup
+- ✅ Graceful fallback to environment variables when discovery service is unavailable
+- ✅ Updated all modules to use centralized config (db.ts, storage.ts, routes.ts, replitAuth.ts)
 
 ### 2024-12-05 (Session 4)
 - ✅ Fixed `/api/workspaces/:id/my-tasks` endpoint - now returns enriched task data with assignee, creator, comments, checklistItems, subtasks (was causing Inbox page display issues)

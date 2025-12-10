@@ -72,8 +72,12 @@ import {
   type InsertScheduledWorkflow,
   type TaskAssignee,
 } from "@shared/schema";
-import { db, hasDatabaseUrl } from "./db";
+import { getDb, hasDatabaseUrl } from "./db";
 import { eq, and, desc, asc, inArray, or, sql } from "drizzle-orm";
+
+function db() {
+  return getDb();
+}
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
@@ -1294,14 +1298,14 @@ export class MemStorage implements IStorage {
 class DatabaseStorage implements IStorage {
   // User operations
   async getUser(id: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.id, id));
+    const [user] = await db().select().from(users).where(eq(users.id, id));
     return user || undefined;
   }
 
   async getUsersByIds(ids: string[]): Promise<Map<string, User>> {
     const result = new Map<string, User>();
     if (ids.length === 0) return result;
-    const userList = await db.select().from(users).where(inArray(users.id, ids));
+    const userList = await db().select().from(users).where(inArray(users.id, ids));
     for (const user of userList) {
       result.set(user.id, user);
     }
@@ -1317,7 +1321,7 @@ class DatabaseStorage implements IStorage {
       profileImageUrl: userData.profileImageUrl ?? null,
     };
     
-    const [user] = await db
+    const [user] = await db()
       .insert(users)
       .values(normalizedData)
       .onConflictDoUpdate({
@@ -1332,7 +1336,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async updateUser(id: string, data: { firstName?: string; lastName?: string }): Promise<User | undefined> {
-    const [user] = await db
+    const [user] = await db()
       .update(users)
       .set({ ...data, updatedAt: new Date() })
       .where(eq(users.id, id))
@@ -1342,7 +1346,7 @@ class DatabaseStorage implements IStorage {
 
   // Workspace operations
   async createWorkspace(workspaceData: InsertWorkspace, ownerId: string): Promise<Workspace> {
-    const [workspace] = await db
+    const [workspace] = await db()
       .insert(workspaces)
       .values({ ...workspaceData, ownerId })
       .returning();
@@ -1354,12 +1358,12 @@ class DatabaseStorage implements IStorage {
   }
 
   async getWorkspace(id: string): Promise<Workspace | undefined> {
-    const [workspace] = await db.select().from(workspaces).where(eq(workspaces.id, id));
+    const [workspace] = await db().select().from(workspaces).where(eq(workspaces.id, id));
     return workspace || undefined;
   }
 
   async getUserWorkspaces(userId: string): Promise<Workspace[]> {
-    const members = await db
+    const members = await db()
       .select()
       .from(workspaceMembers)
       .where(eq(workspaceMembers.userId, userId));
@@ -1367,7 +1371,7 @@ class DatabaseStorage implements IStorage {
     if (members.length === 0) return [];
 
     const workspaceIds = members.map((m) => m.workspaceId);
-    return await db.select().from(workspaces).where(inArray(workspaces.id, workspaceIds));
+    return await db().select().from(workspaces).where(inArray(workspaces.id, workspaceIds));
   }
 
   async getCurrentWorkspace(userId: string): Promise<Workspace | undefined> {
@@ -1376,7 +1380,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async updateWorkspace(id: string, data: { name?: string }): Promise<Workspace | undefined> {
-    const [workspace] = await db
+    const [workspace] = await db()
       .update(workspaces)
       .set({ ...data, updatedAt: new Date() })
       .where(eq(workspaces.id, id))
@@ -1385,7 +1389,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async addWorkspaceMember(workspaceId: string, userId: string, role: string = "member"): Promise<WorkspaceMember> {
-    const [member] = await db
+    const [member] = await db()
       .insert(workspaceMembers)
       .values({ workspaceId, userId, role })
       .returning();
@@ -1393,14 +1397,14 @@ class DatabaseStorage implements IStorage {
   }
 
   async getWorkspaceMembers(workspaceId: string): Promise<WorkspaceMember[]> {
-    return await db
+    return await db()
       .select()
       .from(workspaceMembers)
       .where(eq(workspaceMembers.workspaceId, workspaceId));
   }
 
   async removeWorkspaceMember(workspaceId: string, memberId: string): Promise<void> {
-    await db
+    await db()
       .delete(workspaceMembers)
       .where(eq(workspaceMembers.id, memberId));
   }
@@ -1432,17 +1436,17 @@ class DatabaseStorage implements IStorage {
     if (spaceData.isPrivate !== undefined) normalizedData.isPrivate = spaceData.isPrivate;
     if (spaceData.isFavorite !== undefined) normalizedData.isFavorite = spaceData.isFavorite;
     
-    const [space] = await db.insert(spaces).values(normalizedData).returning();
+    const [space] = await db().insert(spaces).values(normalizedData).returning();
     return space;
   }
 
   async getSpace(id: string): Promise<Space | undefined> {
-    const [space] = await db.select().from(spaces).where(eq(spaces.id, id));
+    const [space] = await db().select().from(spaces).where(eq(spaces.id, id));
     return space || undefined;
   }
 
   async getWorkspaceSpaces(workspaceId: string): Promise<Space[]> {
-    return await db
+    return await db()
       .select()
       .from(spaces)
       .where(eq(spaces.workspaceId, workspaceId))
@@ -1458,7 +1462,7 @@ class DatabaseStorage implements IStorage {
     if (data.isPrivate !== undefined) normalizedData.isPrivate = data.isPrivate;
     if (data.isFavorite !== undefined) normalizedData.isFavorite = data.isFavorite;
     
-    const [updated] = await db
+    const [updated] = await db()
       .update(spaces)
       .set(normalizedData)
       .where(eq(spaces.id, id))
@@ -1467,22 +1471,22 @@ class DatabaseStorage implements IStorage {
   }
 
   async deleteSpace(id: string): Promise<void> {
-    await db.delete(spaces).where(eq(spaces.id, id));
+    await db().delete(spaces).where(eq(spaces.id, id));
   }
 
   // Folder operations
   async createFolder(folderData: InsertFolder): Promise<Folder> {
-    const [folder] = await db.insert(folders).values(folderData).returning();
+    const [folder] = await db().insert(folders).values(folderData).returning();
     return folder;
   }
 
   async getFolder(id: string): Promise<Folder | undefined> {
-    const [folder] = await db.select().from(folders).where(eq(folders.id, id));
+    const [folder] = await db().select().from(folders).where(eq(folders.id, id));
     return folder || undefined;
   }
 
   async getSpaceFolders(spaceId: string): Promise<Folder[]> {
-    return await db
+    return await db()
       .select()
       .from(folders)
       .where(eq(folders.spaceId, spaceId))
@@ -1490,7 +1494,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async deleteFolder(id: string): Promise<void> {
-    await db.delete(folders).where(eq(folders.id, id));
+    await db().delete(folders).where(eq(folders.id, id));
   }
 
   // List operations
@@ -1500,17 +1504,17 @@ class DatabaseStorage implements IStorage {
       spaceId: listData.spaceId ?? null,
       folderId: listData.folderId ?? null,
     };
-    const [list] = await db.insert(lists).values(normalizedData).returning();
+    const [list] = await db().insert(lists).values(normalizedData).returning();
     return list;
   }
 
   async getList(id: string): Promise<List | undefined> {
-    const [list] = await db.select().from(lists).where(eq(lists.id, id));
+    const [list] = await db().select().from(lists).where(eq(lists.id, id));
     return list || undefined;
   }
 
   async getSpaceLists(spaceId: string): Promise<List[]> {
-    return await db
+    return await db()
       .select()
       .from(lists)
       .where(eq(lists.spaceId, spaceId))
@@ -1518,7 +1522,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async getFolderLists(folderId: string): Promise<List[]> {
-    return await db
+    return await db()
       .select()
       .from(lists)
       .where(eq(lists.folderId, folderId))
@@ -1526,7 +1530,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async deleteList(id: string): Promise<void> {
-    await db.delete(lists).where(eq(lists.id, id));
+    await db().delete(lists).where(eq(lists.id, id));
   }
 
   // Task operations
@@ -1546,7 +1550,7 @@ class DatabaseStorage implements IStorage {
     if (taskData.timeEstimate !== undefined) normalizedData.timeEstimate = taskData.timeEstimate;
     if (taskData.timeSpent !== undefined) normalizedData.timeSpent = taskData.timeSpent;
     
-    const [task] = await db
+    const [task] = await db()
       .insert(tasks)
       .values(normalizedData)
       .returning();
@@ -1554,12 +1558,12 @@ class DatabaseStorage implements IStorage {
   }
 
   async getTask(id: string): Promise<Task | undefined> {
-    const [task] = await db.select().from(tasks).where(eq(tasks.id, id));
+    const [task] = await db().select().from(tasks).where(eq(tasks.id, id));
     return task || undefined;
   }
 
   async getListTasks(listId: string): Promise<Task[]> {
-    return await db
+    return await db()
       .select()
       .from(tasks)
       .where(eq(tasks.listId, listId))
@@ -1567,7 +1571,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async getTaskSubtasks(parentTaskId: string): Promise<Task[]> {
-    return await db
+    return await db()
       .select()
       .from(tasks)
       .where(eq(tasks.parentTaskId, parentTaskId))
@@ -1581,7 +1585,7 @@ class DatabaseStorage implements IStorage {
 
     if (spaceIds.length === 0) return [];
 
-    const allLists = await db
+    const allLists = await db()
       .select()
       .from(lists)
       .where(inArray(lists.spaceId, spaceIds));
@@ -1591,7 +1595,7 @@ class DatabaseStorage implements IStorage {
     const listIds = allLists.map((l) => l.id);
 
     // Get task IDs where user is assigned via junction table
-    const assignedTaskIds = await db
+    const assignedTaskIds = await db()
       .select({ taskId: taskAssignees.taskId })
       .from(taskAssignees)
       .where(eq(taskAssignees.userId, userId));
@@ -1599,7 +1603,7 @@ class DatabaseStorage implements IStorage {
     const taskIdsFromAssignees = assignedTaskIds.map((a) => a.taskId);
 
     // Get tasks where user is in taskAssignees junction table or is the legacy assigneeId
-    return await db
+    return await db()
       .select()
       .from(tasks)
       .where(
@@ -1628,7 +1632,7 @@ class DatabaseStorage implements IStorage {
     if (data.timeEstimate !== undefined) normalizedData.timeEstimate = data.timeEstimate;
     if (data.timeSpent !== undefined) normalizedData.timeSpent = data.timeSpent;
     
-    const [updated] = await db
+    const [updated] = await db()
       .update(tasks)
       .set(normalizedData)
       .where(eq(tasks.id, id))
@@ -1637,17 +1641,17 @@ class DatabaseStorage implements IStorage {
   }
 
   async deleteTask(id: string): Promise<void> {
-    await db.delete(tasks).where(eq(tasks.id, id));
+    await db().delete(tasks).where(eq(tasks.id, id));
   }
 
   // Tag operations
   async createTag(tagData: InsertTag): Promise<Tag> {
-    const [tag] = await db.insert(tags).values(tagData).returning();
+    const [tag] = await db().insert(tags).values(tagData).returning();
     return tag;
   }
 
   async getWorkspaceTags(workspaceId: string): Promise<Tag[]> {
-    return await db
+    return await db()
       .select()
       .from(tags)
       .where(eq(tags.workspaceId, workspaceId))
@@ -1655,11 +1659,11 @@ class DatabaseStorage implements IStorage {
   }
 
   async addTaskTag(taskId: string, tagId: string): Promise<void> {
-    await db.insert(taskTags).values({ taskId, tagId });
+    await db().insert(taskTags).values({ taskId, tagId });
   }
 
   async removeTaskTag(taskId: string, tagId: string): Promise<void> {
-    await db
+    await db()
       .delete(taskTags)
       .where(and(eq(taskTags.taskId, taskId), eq(taskTags.tagId, tagId)));
   }
@@ -1672,12 +1676,12 @@ class DatabaseStorage implements IStorage {
       listId: fieldData.listId,
       options: fieldData.options ?? null,
     };
-    const [field] = await db.insert(customFields).values(normalizedData).returning();
+    const [field] = await db().insert(customFields).values(normalizedData).returning();
     return field;
   }
 
   async getListCustomFields(listId: string): Promise<CustomField[]> {
-    return await db
+    return await db()
       .select()
       .from(customFields)
       .where(eq(customFields.listId, listId))
@@ -1686,7 +1690,7 @@ class DatabaseStorage implements IStorage {
 
   async setCustomFieldValue(valueData: InsertCustomFieldValue): Promise<CustomFieldValue> {
     // Check if value exists
-    const existing = await db
+    const existing = await db()
       .select()
       .from(customFieldValues)
       .where(
@@ -1701,7 +1705,7 @@ class DatabaseStorage implements IStorage {
       const updateData: any = { updatedAt: new Date() };
       if (valueData.value !== undefined) updateData.value = valueData.value;
       
-      const [updated] = await db
+      const [updated] = await db()
         .update(customFieldValues)
         .set(updateData)
         .where(eq(customFieldValues.id, existing[0].id))
@@ -1715,18 +1719,18 @@ class DatabaseStorage implements IStorage {
       };
       if (valueData.value !== undefined) insertData.value = valueData.value;
       
-      const [created] = await db.insert(customFieldValues).values(insertData).returning();
+      const [created] = await db().insert(customFieldValues).values(insertData).returning();
       return created;
     }
   }
 
   async deleteCustomField(id: string): Promise<void> {
-    await db.delete(customFields).where(eq(customFields.id, id));
+    await db().delete(customFields).where(eq(customFields.id, id));
   }
 
   // Comment operations
   async createComment(commentData: InsertComment, userId: string): Promise<Comment> {
-    const [comment] = await db
+    const [comment] = await db()
       .insert(comments)
       .values({ ...commentData, userId })
       .returning();
@@ -1734,7 +1738,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async getTaskComments(taskId: string): Promise<Comment[]> {
-    return await db
+    return await db()
       .select()
       .from(comments)
       .where(eq(comments.taskId, taskId))
@@ -1742,16 +1746,16 @@ class DatabaseStorage implements IStorage {
   }
 
   async deleteComment(id: string): Promise<void> {
-    await db.delete(comments).where(eq(comments.id, id));
+    await db().delete(comments).where(eq(comments.id, id));
   }
 
   // Task dependency operations
   async addTaskDependency(taskId: string, dependsOnTaskId: string): Promise<void> {
-    await db.insert(taskDependencies).values({ taskId, dependsOnTaskId });
+    await db().insert(taskDependencies).values({ taskId, dependsOnTaskId });
   }
 
   async removeTaskDependency(taskId: string, dependsOnTaskId: string): Promise<void> {
-    await db
+    await db()
       .delete(taskDependencies)
       .where(
         and(
@@ -1762,14 +1766,14 @@ class DatabaseStorage implements IStorage {
   }
 
   async getTaskDependencies(taskId: string): Promise<{ id: string; taskId: string; dependsOnTaskId: string; createdAt: Date | null }[]> {
-    return await db
+    return await db()
       .select()
       .from(taskDependencies)
       .where(eq(taskDependencies.taskId, taskId));
   }
 
   async getTaskDependents(taskId: string): Promise<{ id: string; taskId: string; dependsOnTaskId: string; createdAt: Date | null }[]> {
-    return await db
+    return await db()
       .select()
       .from(taskDependencies)
       .where(eq(taskDependencies.dependsOnTaskId, taskId));
@@ -1777,7 +1781,7 @@ class DatabaseStorage implements IStorage {
 
   // Checklist item operations
   async createChecklistItem(itemData: InsertChecklistItem): Promise<ChecklistItem> {
-    const [item] = await db
+    const [item] = await db()
       .insert(taskChecklistItems)
       .values({
         taskId: itemData.taskId,
@@ -1790,7 +1794,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async getTaskChecklistItems(taskId: string): Promise<ChecklistItem[]> {
-    return await db
+    return await db()
       .select()
       .from(taskChecklistItems)
       .where(eq(taskChecklistItems.taskId, taskId))
@@ -1803,7 +1807,7 @@ class DatabaseStorage implements IStorage {
     if (data.isCompleted !== undefined) updateData.isCompleted = data.isCompleted;
     if (data.position !== undefined) updateData.position = data.position;
 
-    const [item] = await db
+    const [item] = await db()
       .update(taskChecklistItems)
       .set(updateData)
       .where(eq(taskChecklistItems.id, id))
@@ -1812,12 +1816,12 @@ class DatabaseStorage implements IStorage {
   }
 
   async deleteChecklistItem(id: string): Promise<void> {
-    await db.delete(taskChecklistItems).where(eq(taskChecklistItems.id, id));
+    await db().delete(taskChecklistItems).where(eq(taskChecklistItems.id, id));
   }
 
   // Task assignee operations
   async addTaskAssignee(taskId: string, userId: string): Promise<TaskAssignee> {
-    const [assignee] = await db
+    const [assignee] = await db()
       .insert(taskAssignees)
       .values({ taskId, userId })
       .returning();
@@ -1825,22 +1829,22 @@ class DatabaseStorage implements IStorage {
   }
 
   async removeTaskAssignee(taskId: string, userId: string): Promise<void> {
-    await db
+    await db()
       .delete(taskAssignees)
       .where(and(eq(taskAssignees.taskId, taskId), eq(taskAssignees.userId, userId)));
   }
 
   async getTaskAssignees(taskId: string): Promise<TaskAssignee[]> {
-    return await db
+    return await db()
       .select()
       .from(taskAssignees)
       .where(eq(taskAssignees.taskId, taskId));
   }
 
   async setTaskAssignees(taskId: string, userIds: string[]): Promise<TaskAssignee[]> {
-    await db.delete(taskAssignees).where(eq(taskAssignees.taskId, taskId));
+    await db().delete(taskAssignees).where(eq(taskAssignees.taskId, taskId));
     if (userIds.length === 0) return [];
-    const newAssignees = await db
+    const newAssignees = await db()
       .insert(taskAssignees)
       .values(userIds.map(userId => ({ taskId, userId })))
       .returning();
@@ -1858,7 +1862,7 @@ class DatabaseStorage implements IStorage {
     if (channelData.isPrivate !== undefined) normalizedData.isPrivate = channelData.isPrivate;
     if (channelData.isDirect !== undefined) normalizedData.isDirect = channelData.isDirect;
     
-    const [channel] = await db
+    const [channel] = await db()
       .insert(chatChannels)
       .values(normalizedData)
       .returning();
@@ -1868,12 +1872,12 @@ class DatabaseStorage implements IStorage {
   }
 
   async getChatChannel(id: string): Promise<ChatChannel | undefined> {
-    const [channel] = await db.select().from(chatChannels).where(eq(chatChannels.id, id));
+    const [channel] = await db().select().from(chatChannels).where(eq(chatChannels.id, id));
     return channel || undefined;
   }
 
   async getWorkspaceChatChannels(workspaceId: string, userId: string): Promise<ChatChannel[]> {
-    const userChannels = await db
+    const userChannels = await db()
       .select({ channelId: chatChannelMembers.channelId })
       .from(chatChannelMembers)
       .where(eq(chatChannelMembers.userId, userId));
@@ -1882,7 +1886,7 @@ class DatabaseStorage implements IStorage {
 
     if (channelIds.length === 0) return [];
 
-    return await db
+    return await db()
       .select()
       .from(chatChannels)
       .where(and(eq(chatChannels.workspaceId, workspaceId), inArray(chatChannels.id, channelIds)))
@@ -1890,7 +1894,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async addChannelMember(channelId: string, userId: string): Promise<ChatChannelMember> {
-    const [member] = await db
+    const [member] = await db()
       .insert(chatChannelMembers)
       .values({ channelId, userId })
       .returning();
@@ -1898,13 +1902,13 @@ class DatabaseStorage implements IStorage {
   }
 
   async removeChannelMember(channelId: string, userId: string): Promise<void> {
-    await db
+    await db()
       .delete(chatChannelMembers)
       .where(and(eq(chatChannelMembers.channelId, channelId), eq(chatChannelMembers.userId, userId)));
   }
 
   async getChannelMembers(channelId: string): Promise<ChatChannelMember[]> {
-    return await db
+    return await db()
       .select()
       .from(chatChannelMembers)
       .where(eq(chatChannelMembers.channelId, channelId));
@@ -1912,12 +1916,12 @@ class DatabaseStorage implements IStorage {
 
   // Chat message operations
   async createChatMessage(messageData: InsertChatMessage, userId: string): Promise<ChatMessage> {
-    const [message] = await db
+    const [message] = await db()
       .insert(chatMessages)
       .values({ ...messageData, userId })
       .returning();
 
-    await db
+    await db()
       .update(chatChannels)
       .set({ updatedAt: new Date() })
       .where(eq(chatChannels.id, messageData.channelId));
@@ -1926,7 +1930,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async getChannelMessages(channelId: string, limit: number = 100): Promise<ChatMessage[]> {
-    return await db
+    return await db()
       .select()
       .from(chatMessages)
       .where(eq(chatMessages.channelId, channelId))
@@ -1935,12 +1939,12 @@ class DatabaseStorage implements IStorage {
   }
 
   async deleteChatMessage(id: string): Promise<void> {
-    await db.delete(chatMessages).where(eq(chatMessages.id, id));
+    await db().delete(chatMessages).where(eq(chatMessages.id, id));
   }
 
   // Brain conversation operations
   async createBrainConversation(conversationData: InsertBrainConversation, userId: string): Promise<BrainConversation> {
-    const [conversation] = await db
+    const [conversation] = await db()
       .insert(brainConversations)
       .values({ ...conversationData, userId })
       .returning();
@@ -1948,7 +1952,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async getBrainConversation(id: string): Promise<BrainConversation | undefined> {
-    const [conversation] = await db
+    const [conversation] = await db()
       .select()
       .from(brainConversations)
       .where(eq(brainConversations.id, id));
@@ -1956,7 +1960,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async getUserBrainConversations(userId: string): Promise<BrainConversation[]> {
-    return await db
+    return await db()
       .select()
       .from(brainConversations)
       .where(eq(brainConversations.userId, userId))
@@ -1964,18 +1968,18 @@ class DatabaseStorage implements IStorage {
   }
 
   async deleteBrainConversation(id: string): Promise<void> {
-    await db.delete(brainConversations).where(eq(brainConversations.id, id));
+    await db().delete(brainConversations).where(eq(brainConversations.id, id));
   }
 
   // Brain message operations
   async createBrainMessage(messageData: InsertBrainMessage): Promise<BrainMessage> {
-    const [message] = await db
+    const [message] = await db()
       .insert(brainMessages)
       .values(messageData)
       .returning();
 
     // Update conversation updatedAt
-    await db
+    await db()
       .update(brainConversations)
       .set({ updatedAt: new Date() })
       .where(eq(brainConversations.id, messageData.conversationId));
@@ -1984,7 +1988,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async getConversationMessages(conversationId: string): Promise<BrainMessage[]> {
-    return await db
+    return await db()
       .select()
       .from(brainMessages)
       .where(eq(brainMessages.conversationId, conversationId))
@@ -1992,7 +1996,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async deleteBrainMessage(id: string): Promise<void> {
-    await db.delete(brainMessages).where(eq(brainMessages.id, id));
+    await db().delete(brainMessages).where(eq(brainMessages.id, id));
   }
 
   // Goal operations
@@ -2009,7 +2013,7 @@ class DatabaseStorage implements IStorage {
     if (goalData.dueDate !== undefined) normalizedData.dueDate = goalData.dueDate;
     if (goalData.status !== undefined) normalizedData.status = goalData.status;
     
-    const [goal] = await db
+    const [goal] = await db()
       .insert(goals)
       .values(normalizedData)
       .returning();
@@ -2017,12 +2021,12 @@ class DatabaseStorage implements IStorage {
   }
 
   async getGoal(id: string): Promise<Goal | undefined> {
-    const [goal] = await db.select().from(goals).where(eq(goals.id, id));
+    const [goal] = await db().select().from(goals).where(eq(goals.id, id));
     return goal || undefined;
   }
 
   async getWorkspaceGoals(workspaceId: string): Promise<Goal[]> {
-    return await db
+    return await db()
       .select()
       .from(goals)
       .where(eq(goals.workspaceId, workspaceId))
@@ -2041,7 +2045,7 @@ class DatabaseStorage implements IStorage {
     if (data.dueDate !== undefined) normalizedData.dueDate = data.dueDate;
     if (data.status !== undefined) normalizedData.status = data.status;
     
-    const [goal] = await db
+    const [goal] = await db()
       .update(goals)
       .set(normalizedData)
       .where(eq(goals.id, id))
@@ -2050,21 +2054,21 @@ class DatabaseStorage implements IStorage {
   }
 
   async deleteGoal(id: string): Promise<void> {
-    await db.delete(goals).where(eq(goals.id, id));
+    await db().delete(goals).where(eq(goals.id, id));
   }
 
   async addGoalTask(goalId: string, taskId: string): Promise<void> {
-    await db.insert(goalTasks).values({ goalId, taskId });
+    await db().insert(goalTasks).values({ goalId, taskId });
   }
 
   async removeGoalTask(goalId: string, taskId: string): Promise<void> {
-    await db
+    await db()
       .delete(goalTasks)
       .where(and(eq(goalTasks.goalId, goalId), eq(goalTasks.taskId, taskId)));
   }
 
   async getGoalTasks(goalId: string): Promise<string[]> {
-    const tasks = await db
+    const tasks = await db()
       .select()
       .from(goalTasks)
       .where(eq(goalTasks.goalId, goalId));
@@ -2073,7 +2077,7 @@ class DatabaseStorage implements IStorage {
 
   // Workflow operations
   async createWorkflow(workflowData: InsertWorkflow, createdBy: string): Promise<Workflow> {
-    const [workflow] = await db
+    const [workflow] = await db()
       .insert(workflows)
       .values({ ...workflowData, createdBy })
       .returning();
@@ -2081,12 +2085,12 @@ class DatabaseStorage implements IStorage {
   }
 
   async getWorkflow(id: string): Promise<Workflow | undefined> {
-    const [workflow] = await db.select().from(workflows).where(eq(workflows.id, id));
+    const [workflow] = await db().select().from(workflows).where(eq(workflows.id, id));
     return workflow || undefined;
   }
 
   async getWorkspaceWorkflows(workspaceId: string): Promise<Workflow[]> {
-    return await db
+    return await db()
       .select()
       .from(workflows)
       .where(eq(workflows.workspaceId, workspaceId))
@@ -2102,7 +2106,7 @@ class DatabaseStorage implements IStorage {
     if (data.mode !== undefined) normalizedData.mode = data.mode;
     if (data.isActive !== undefined) normalizedData.isActive = data.isActive;
     
-    const [workflow] = await db
+    const [workflow] = await db()
       .update(workflows)
       .set(normalizedData)
       .where(eq(workflows.id, id))
@@ -2111,12 +2115,12 @@ class DatabaseStorage implements IStorage {
   }
 
   async deleteWorkflow(id: string): Promise<void> {
-    await db.delete(workflows).where(eq(workflows.id, id));
+    await db().delete(workflows).where(eq(workflows.id, id));
   }
 
   // Workflow task operations
   async createWorkflowTask(taskData: InsertWorkflowTask): Promise<WorkflowTask> {
-    const [task] = await db
+    const [task] = await db()
       .insert(workflowTasks)
       .values(taskData)
       .returning();
@@ -2124,7 +2128,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async getWorkflowTasks(workflowId: string): Promise<WorkflowTask[]> {
-    return await db
+    return await db()
       .select()
       .from(workflowTasks)
       .where(eq(workflowTasks.workflowId, workflowId))
@@ -2142,7 +2146,7 @@ class DatabaseStorage implements IStorage {
     if (data.timeout !== undefined) normalizedData.timeout = data.timeout;
     if (data.continueOnError !== undefined) normalizedData.continueOnError = data.continueOnError;
     
-    const [task] = await db
+    const [task] = await db()
       .update(workflowTasks)
       .set(normalizedData)
       .where(eq(workflowTasks.id, id))
@@ -2151,12 +2155,12 @@ class DatabaseStorage implements IStorage {
   }
 
   async deleteWorkflowTask(id: string): Promise<void> {
-    await db.delete(workflowTasks).where(eq(workflowTasks.id, id));
+    await db().delete(workflowTasks).where(eq(workflowTasks.id, id));
   }
 
   // Workflow execution operations
   async createWorkflowExecution(workflowId: string, triggeredBy: string): Promise<WorkflowExecution> {
-    const [execution] = await db
+    const [execution] = await db()
       .insert(workflowExecutions)
       .values({ workflowId, triggeredBy })
       .returning();
@@ -2164,12 +2168,12 @@ class DatabaseStorage implements IStorage {
   }
 
   async getWorkflowExecution(id: string): Promise<WorkflowExecution | undefined> {
-    const [execution] = await db.select().from(workflowExecutions).where(eq(workflowExecutions.id, id));
+    const [execution] = await db().select().from(workflowExecutions).where(eq(workflowExecutions.id, id));
     return execution || undefined;
   }
 
   async getWorkflowExecutions(workflowId: string, limit: number = 50): Promise<WorkflowExecution[]> {
-    return await db
+    return await db()
       .select()
       .from(workflowExecutions)
       .where(eq(workflowExecutions.workflowId, workflowId))
@@ -2184,7 +2188,7 @@ class DatabaseStorage implements IStorage {
     if (data.completedAt !== undefined) normalizedData.completedAt = data.completedAt;
     if (data.error !== undefined) normalizedData.error = data.error;
     
-    const [execution] = await db
+    const [execution] = await db()
       .update(workflowExecutions)
       .set(normalizedData)
       .where(eq(workflowExecutions.id, id))
@@ -2194,7 +2198,7 @@ class DatabaseStorage implements IStorage {
 
   // Task execution operations
   async createTaskExecution(workflowExecutionId: string, workflowTaskId: string): Promise<TaskExecution> {
-    const [execution] = await db
+    const [execution] = await db()
       .insert(taskExecutions)
       .values({ workflowExecutionId, workflowTaskId })
       .returning();
@@ -2210,7 +2214,7 @@ class DatabaseStorage implements IStorage {
     if (data.startedAt !== undefined) normalizedData.startedAt = data.startedAt;
     if (data.completedAt !== undefined) normalizedData.completedAt = data.completedAt;
     
-    const [execution] = await db
+    const [execution] = await db()
       .update(taskExecutions)
       .set(normalizedData)
       .where(eq(taskExecutions.id, id))
@@ -2219,7 +2223,7 @@ class DatabaseStorage implements IStorage {
   }
 
   async getExecutionTasks(workflowExecutionId: string): Promise<TaskExecution[]> {
-    return await db
+    return await db()
       .select()
       .from(taskExecutions)
       .where(eq(taskExecutions.workflowExecutionId, workflowExecutionId))
@@ -2228,7 +2232,7 @@ class DatabaseStorage implements IStorage {
 
   // Scheduled workflow operations
   async createScheduledWorkflow(scheduleData: InsertScheduledWorkflow, createdBy: string): Promise<ScheduledWorkflow> {
-    const [schedule] = await db
+    const [schedule] = await db()
       .insert(scheduledWorkflows)
       .values({ ...scheduleData, createdBy })
       .returning();
@@ -2236,12 +2240,12 @@ class DatabaseStorage implements IStorage {
   }
 
   async getScheduledWorkflow(id: string): Promise<ScheduledWorkflow | undefined> {
-    const [schedule] = await db.select().from(scheduledWorkflows).where(eq(scheduledWorkflows.id, id));
+    const [schedule] = await db().select().from(scheduledWorkflows).where(eq(scheduledWorkflows.id, id));
     return schedule || undefined;
   }
 
   async getWorkspaceScheduledWorkflows(workspaceId: string): Promise<ScheduledWorkflow[]> {
-    const workspaceWorkflows = await db
+    const workspaceWorkflows = await db()
       .select()
       .from(workflows)
       .where(eq(workflows.workspaceId, workspaceId));
@@ -2252,7 +2256,7 @@ class DatabaseStorage implements IStorage {
       return [];
     }
     
-    return await db
+    return await db()
       .select()
       .from(scheduledWorkflows)
       .where(inArray(scheduledWorkflows.workflowId, workflowIds))
@@ -2268,7 +2272,7 @@ class DatabaseStorage implements IStorage {
     if (data.description !== undefined) normalizedData.description = data.description;
     if (data.isActive !== undefined) normalizedData.isActive = data.isActive;
     
-    const [schedule] = await db
+    const [schedule] = await db()
       .update(scheduledWorkflows)
       .set(normalizedData)
       .where(eq(scheduledWorkflows.id, id))
@@ -2277,8 +2281,28 @@ class DatabaseStorage implements IStorage {
   }
 
   async deleteScheduledWorkflow(id: string): Promise<void> {
-    await db.delete(scheduledWorkflows).where(eq(scheduledWorkflows.id, id));
+    await db().delete(scheduledWorkflows).where(eq(scheduledWorkflows.id, id));
   }
 }
 
-export const storage: IStorage = hasDatabaseUrl ? new DatabaseStorage() : new MemStorage();
+let storageInstance: IStorage | null = null;
+
+export function initializeStorage(): void {
+  if (hasDatabaseUrl()) {
+    storageInstance = new DatabaseStorage();
+    console.log("[Storage] Using DatabaseStorage (PostgreSQL)");
+  } else {
+    storageInstance = new MemStorage();
+    console.log("[Storage] Using MemStorage (in-memory)");
+  }
+}
+
+export const storage: IStorage = new Proxy({} as IStorage, {
+  get(_, prop: keyof IStorage) {
+    if (!storageInstance) {
+      storageInstance = new MemStorage();
+      console.log("[Storage] Auto-initialized with MemStorage (in-memory)");
+    }
+    return storageInstance[prop];
+  }
+});

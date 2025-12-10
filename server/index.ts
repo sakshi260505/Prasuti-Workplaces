@@ -1,4 +1,8 @@
 import express, { type Request, Response, NextFunction } from "express";
+import { initializeDiscoveryService } from "./discovery-client";
+import { initializeConfig } from "./config";
+import { initializeDatabase } from "./db";
+import { initializeStorage } from "./storage";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 
@@ -47,6 +51,29 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  console.log("=".repeat(60));
+  console.log("Starting Prasuti Workplaces Service");
+  console.log("=".repeat(60));
+
+  console.log("\n[Startup] Step 1: Initializing Discovery Service...");
+  try {
+    const discoveryClient = await initializeDiscoveryService();
+    const configs = discoveryClient.getAllConfigs();
+    initializeConfig(configs);
+    console.log("[Startup] Discovery Service initialized successfully");
+  } catch (error) {
+    console.error("[Startup] Discovery Service initialization failed:", error);
+    console.log("[Startup] Continuing with environment variables...");
+    initializeConfig({});
+  }
+
+  console.log("\n[Startup] Step 2: Initializing Database...");
+  initializeDatabase();
+
+  console.log("\n[Startup] Step 3: Initializing Storage...");
+  initializeStorage();
+
+  console.log("\n[Startup] Step 4: Registering Routes...");
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
@@ -57,25 +84,20 @@ app.use((req, res, next) => {
     res.status(status).json({ message });
   });
 
-  // importantly only setup vite in development and after
-  // setting up all the other routes so the catch-all route
-  // doesn't interfere with the other routes
   if (app.get("env") === "development") {
     await setupVite(app, server);
   } else {
     serveStatic(app);
   }
 
-  // ALWAYS serve the app on the port specified in the environment variable PORT
-  // Other ports are firewalled. Default to 5000 if not specified.
-  // this serves both the API and the client.
-  // It is the only port that is not firewalled.
   const port = parseInt(process.env.PORT || '5000', 10);
   server.listen({
     port,
     host: "0.0.0.0",
     reusePort: true,
   }, () => {
-    log(`serving on port ${port}`);
+    console.log("\n" + "=".repeat(60));
+    log(`Prasuti Workplaces serving on port ${port}`);
+    console.log("=".repeat(60) + "\n");
   });
 })();

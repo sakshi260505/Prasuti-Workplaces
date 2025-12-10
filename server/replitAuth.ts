@@ -8,11 +8,13 @@ import memoize from "memoizee";
 import connectPg from "connect-pg-simple";
 import MemoryStore from "memorystore";
 import { storage } from "./storage";
+import { getSessionSecret, getDatabaseUrl, getIssuerUrl } from "./config";
 
 const getOidcConfig = memoize(
   async () => {
+    const issuerUrl = getIssuerUrl() || "https://replit.com/oidc";
     return await client.discovery(
-      new URL(process.env.ISSUER_URL ?? "https://replit.com/oidc"),
+      new URL(issuerUrl),
       process.env.REPL_ID!
     );
   },
@@ -20,7 +22,8 @@ const getOidcConfig = memoize(
 );
 
 export function getSession() {
-  if (!process.env.SESSION_SECRET) {
+  const sessionSecret = getSessionSecret();
+  if (!sessionSecret) {
     throw new Error("SESSION_SECRET environment variable must be set");
   }
 
@@ -28,25 +31,26 @@ export function getSession() {
   const sessionTtlSeconds = Math.floor(sessionTtlMs / 1000);
   
   let sessionStore;
-  if (process.env.DATABASE_URL && process.env.DATABASE_URL.trim() !== '') {
+  const databaseUrl = getDatabaseUrl();
+  if (databaseUrl && databaseUrl.trim() !== '') {
     const pgStore = connectPg(session);
     sessionStore = new pgStore({
-      conString: process.env.DATABASE_URL,
+      conString: databaseUrl,
       createTableIfMissing: false,
       ttl: sessionTtlSeconds,
       tableName: "sessions",
     });
-    console.log("✅ Using PostgreSQL session store");
+    console.log("[Auth] Using PostgreSQL session store");
   } else {
     const MemStore = MemoryStore(session);
     sessionStore = new MemStore({
       checkPeriod: sessionTtlMs,
     });
-    console.warn("⚠️  Using in-memory session store - sessions will not persist across restarts");
+    console.warn("[Auth] Using in-memory session store - sessions will not persist across restarts");
   }
 
   return session({
-    secret: process.env.SESSION_SECRET!,
+    secret: sessionSecret,
     store: sessionStore,
     resave: false,
     saveUninitialized: false,
@@ -98,10 +102,8 @@ export async function setupAuth(app: Express) {
     verified(null, user);
   };
 
-  // Keep track of registered strategies
   const registeredStrategies = new Set<string>();
 
-  // Helper function to ensure strategy exists for a domain
   const ensureStrategy = (domain: string, protocol: string = "https") => {
     const strategyName = `replitauth:${domain}`;
     if (!registeredStrategies.has(strategyName)) {

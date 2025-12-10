@@ -5,10 +5,15 @@ import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { formatDistanceToNow } from "date-fns";
 import OpenAI from "openai";
+import { getOpenAIApiKey } from "./config";
 
-const openai = process.env.OPENAI_API_KEY 
-  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
-  : null;
+function getOpenAIClient(): OpenAI | null {
+  const apiKey = getOpenAIApiKey();
+  if (apiKey) {
+    return new OpenAI({ apiKey });
+  }
+  return null;
+}
 import {
   insertWorkspaceSchema,
   insertSpaceSchema,
@@ -1765,7 +1770,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userMessage = await storage.createBrainMessage(data);
 
       // If this is a user message and OpenAI is configured, generate AI response
-      if (data.role === "user" && openai) {
+      const openaiClient = getOpenAIClient();
+      if (data.role === "user" && openaiClient) {
         try {
           // Get conversation history for context
           const messages = await storage.getConversationMessages(data.conversationId);
@@ -1777,7 +1783,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }));
 
           // Generate AI response
-          const completion = await openai.chat.completions.create({
+          const completion = await openaiClient.chat.completions.create({
             model: "gpt-4o",
             messages: [
               {
@@ -1806,7 +1812,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             content: "I apologize, but I encountered an error processing your request. Please try again.",
           });
         }
-      } else if (data.role === "user" && !openai) {
+      } else if (data.role === "user" && !openaiClient) {
         // OpenAI not configured - save a placeholder response
         await storage.createBrainMessage({
           conversationId: data.conversationId,
