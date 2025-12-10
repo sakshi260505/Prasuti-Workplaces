@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { PriorityBadge } from "./priority-badge";
 import { StatusBadge } from "./status-badge";
-import { X, User, Calendar, Flag, Tag, Send, CalendarIcon, Clock, Play, Pause, Square, CheckCircle2, CheckSquare, Plus, Trash2 } from "lucide-react";
+import { X, User, Calendar, Flag, Tag, Send, CalendarIcon, Clock, Play, Pause, Square, CheckCircle2, CheckSquare, Plus, Trash2, Loader2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
