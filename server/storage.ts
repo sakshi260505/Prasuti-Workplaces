@@ -361,8 +361,12 @@ export class MemStorage implements IStorage {
       .filter(m => m.workspaceId === workspaceId);
   }
 
+  // Bug #19 fix: Verify member belongs to the workspace before deletion
   async removeWorkspaceMember(workspaceId: string, memberId: string): Promise<void> {
-    this.workspaceMembers.delete(memberId);
+    const member = this.workspaceMembers.get(memberId);
+    if (member && member.workspaceId === workspaceId) {
+      this.workspaceMembers.delete(memberId);
+    }
   }
 
   async getOrCreateInboxList(workspaceId: string): Promise<List> {
@@ -595,7 +599,11 @@ export class MemStorage implements IStorage {
     return updated;
   }
 
+  // Bug #11 fix: Check task exists before cascade deletion to prevent race conditions
   async deleteTask(id: string): Promise<void> {
+    // Early return if task doesn't exist (handles concurrent deletion)
+    if (!this.tasks.has(id)) return;
+    
     // Cascade delete subtasks first
     const subtasks = await this.getTaskSubtasks(id);
     for (const subtask of subtasks) {

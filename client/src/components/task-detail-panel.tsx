@@ -57,10 +57,17 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
     enabled: !!taskId && open,
   });
 
-  // Reset timer state when task changes
+  // Reset timer state and editing states when task changes (Bug #20 fix)
   useEffect(() => {
     setIsTimerRunning(false);
     setCurrentSessionTime(0);
+    setEditingName(false);
+    setEditingDescription(false);
+    setTempName("");
+    setTempDescription("");
+    setCancelingNameEdit(false);
+    setCancelingDescriptionEdit(false);
+    setNewChecklistItem("");
     if (timerIntervalRef.current) {
       clearInterval(timerIntervalRef.current);
       timerIntervalRef.current = null;
@@ -189,9 +196,10 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
     addChecklistItemMutation.mutate(newChecklistItem.trim());
   };
 
+  // Bug #8 fix: Prevent double-submit by checking pending state
   const handleAddComment = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!commentText.trim()) return;
+    if (!commentText.trim() || addCommentMutation.isPending) return;
     addCommentMutation.mutate(commentText.trim());
   };
 
@@ -245,11 +253,14 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
     setEditingDescription(true);
   };
 
+  // Bug #12 fix: Improved null handling for getUserInitials
   const getUserInitials = (user: UserType | null | undefined) => {
-    if (!user) return "";
+    if (!user) return "?";
     const first = user.firstName?.[0] || "";
     const last = user.lastName?.[0] || "";
-    return (first + last) || user.email?.[0]?.toUpperCase() || "";
+    if (first || last) return (first + last).toUpperCase();
+    const emailFirst = user.email?.[0];
+    return emailFirst ? emailFirst.toUpperCase() : "?";
   };
 
   const formatTime = (minutes: number) => {
@@ -275,6 +286,7 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
     setIsTimerRunning(true);
   };
 
+  // Bug #4 fix: Use optimistic update to prevent race condition
   const handlePauseTimer = () => {
     // Save accumulated time when pausing, preserving partial minutes
     if (currentSessionTime > 0) {
@@ -282,11 +294,13 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
       const remainingSeconds = currentSessionTime % 60;
       if (sessionMinutes > 0) {
         const newTimeSpent = baseTimeSpent + sessionMinutes;
+        const previousTimeSpent = baseTimeSpent;
+        setBaseTimeSpent(newTimeSpent); // Optimistic update
         updateTaskMutation.mutate(
           { timeSpent: newTimeSpent },
           {
-            onSuccess: () => {
-              setBaseTimeSpent(newTimeSpent); // Update local state immediately
+            onError: () => {
+              setBaseTimeSpent(previousTimeSpent); // Revert on error
             },
           }
         );
@@ -315,21 +329,24 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
     setCurrentSessionTime(0);
   };
 
+  // Bug #1 fix: Clear existing interval before creating new one to prevent memory leak
   useEffect(() => {
+    // Always clear any existing interval first
+    if (timerIntervalRef.current) {
+      clearInterval(timerIntervalRef.current);
+      timerIntervalRef.current = null;
+    }
+
     if (isTimerRunning) {
       timerIntervalRef.current = setInterval(() => {
         setCurrentSessionTime((prev) => prev + 1);
       }, 1000); // Increment every second for smooth display
-    } else {
-      if (timerIntervalRef.current) {
-        clearInterval(timerIntervalRef.current);
-        timerIntervalRef.current = null;
-      }
     }
 
     return () => {
       if (timerIntervalRef.current) {
         clearInterval(timerIntervalRef.current);
+        timerIntervalRef.current = null;
       }
     };
   }, [isTimerRunning]);
@@ -351,6 +368,13 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
               { timeSpent: newTimeSpent },
               {
                 onError: (error: Error) => {
+                  // Bug #3 fix: Silently ignore 404 errors (task was deleted)
+                  // This prevents error toasts when closing panel after task deletion
+                  // Error format from queryClient: "404: {message}"
+                  if (error.message?.startsWith('404:')) {
+                    console.debug("Task already deleted, skipping timer save");
+                    return;
+                  }
                   console.error("Failed to save timer on panel close:", error);
                 },
               }

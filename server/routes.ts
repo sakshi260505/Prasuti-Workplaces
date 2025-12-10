@@ -129,9 +129,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let workspace = await storage.getCurrentWorkspace(userId);
 
-      // Create default workspace if none exists
+      // Bug #9 fix: Create default workspace with proper error differentiation
       if (!workspace) {
-        workspace = await storage.createWorkspace({ name: "My Workspace" }, userId);
+        try {
+          workspace = await storage.createWorkspace({ name: "My Workspace" }, userId);
+        } catch (createError) {
+          console.error("Error creating default workspace:", createError);
+          return res.status(500).json({ message: "Failed to create default workspace" });
+        }
       }
 
       res.json(workspace);
@@ -306,9 +311,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Cannot remove the workspace owner" });
       }
 
-      const adminCount = members.filter(m => m.role === 'admin' || m.role === 'owner').length;
-      if (targetMember.role === 'admin' && adminCount <= 1) {
-        return res.status(400).json({ message: "Cannot remove the last admin" });
+      // Bug #17 fix: Correct admin count logic - count admins separately from owners
+      const adminCount = members.filter(m => m.role === 'admin').length;
+      const ownerCount = members.filter(m => m.role === 'owner').length;
+      if (targetMember.role === 'admin' && adminCount <= 1 && ownerCount === 0) {
+        return res.status(400).json({ message: "Cannot remove the last admin when there is no owner" });
       }
 
       await storage.removeWorkspaceMember(workspaceId, memberId);
@@ -1141,6 +1148,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
+      // Bug #7 fix: Validate that time values are not negative
+      if (body.timeSpent !== undefined && body.timeSpent !== null && body.timeSpent < 0) {
+        return res.status(400).json({ message: "timeSpent cannot be negative" });
+      }
+      if (body.timeEstimate !== undefined && body.timeEstimate !== null && body.timeEstimate < 0) {
+        return res.status(400).json({ message: "timeEstimate cannot be negative" });
+      }
+
       // Handle dueDate: convert string to Date, preserve null to clear, use undefined if not provided
       const parsedBody = {
         ...body,

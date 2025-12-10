@@ -24,6 +24,11 @@ export default function Chat() {
   const queryClient = useQueryClient();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const wsRef = useRef<WebSocket | null>(null);
+  const channelIdRef = useRef<string | undefined>(channelId); // Bug #6 fix: Track channelId in ref
+  const isNearBottomRef = useRef(true); // Bug #18 fix: Track scroll position
+
+  // Keep channelId ref updated
+  channelIdRef.current = channelId;
 
   const [messageInput, setMessageInput] = useState("");
   const [callDialogOpen, setCallDialogOpen] = useState(false);
@@ -80,7 +85,9 @@ export default function Chat() {
     const connect = () => {
       if (isAborted) return;
       
-      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      // Bug #2 fix: Also close if in CONNECTING state to prevent multiple connections
+      if (wsRef.current && (wsRef.current.readyState === WebSocket.OPEN || 
+          wsRef.current.readyState === WebSocket.CONNECTING)) {
         wsRef.current.close();
       }
       
@@ -107,8 +114,13 @@ export default function Chat() {
         if (isAborted) return;
         try {
           const data = JSON.parse(event.data);
-          if (data.type === "new_message" && data.message) {
-            queryClient.invalidateQueries({ queryKey: ["/api/chat/channels", channelId, "messages"] });
+          // Bug #6, #13 fix: Validate message structure and use ref for current channelId
+          if (data && typeof data === 'object' && data.type === "new_message" && data.message) {
+            // Use ref to get current channelId to avoid stale closure
+            const currentChannelId = channelIdRef.current;
+            if (currentChannelId) {
+              queryClient.invalidateQueries({ queryKey: ["/api/chat/channels", currentChannelId, "messages"] });
+            }
           }
         } catch (error) {
           console.error("WebSocket message error:", error);
@@ -166,8 +178,11 @@ export default function Chat() {
     };
   }, [channelId, queryClient, toast]);
 
+  // Bug #18 fix: Only auto-scroll when user is near bottom
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (isNearBottomRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   }, [messages]);
 
   const handleSendMessage = (e: React.FormEvent) => {
@@ -188,21 +203,22 @@ export default function Chat() {
     return (first + last) || user.email?.[0]?.toUpperCase() || "?";
   };
 
+  // Bug #14 fix: Improved date handling - try-catch only where needed
   const getMessageDateLabel = (date: Date) => {
-    try {
-      const messageDate = new Date(date);
-      if (isNaN(messageDate.getTime())) {
+    const messageDate = new Date(date);
+    if (isNaN(messageDate.getTime())) {
+      return "Unknown Date";
+    }
+    if (isToday(messageDate)) {
+      return "Today";
+    } else if (isYesterday(messageDate)) {
+      return "Yesterday";
+    } else {
+      try {
+        return format(messageDate, "EEEE, MMMM d");
+      } catch {
         return "Unknown Date";
       }
-      if (isToday(messageDate)) {
-        return "Today";
-      } else if (isYesterday(messageDate)) {
-        return "Yesterday";
-      } else {
-        return format(messageDate, "EEEE, MMMM d");
-      }
-    } catch {
-      return "Unknown Date";
     }
   };
 
@@ -322,7 +338,15 @@ export default function Chat() {
         </div>
       </header>
 
-      <ScrollArea className="flex-1 p-4">
+      <ScrollArea 
+        className="flex-1 p-4"
+        onScrollCapture={(e) => {
+          // Bug #18 fix: Track if user is near bottom for auto-scroll
+          const target = e.target as HTMLElement;
+          const { scrollTop, scrollHeight, clientHeight } = target;
+          isNearBottomRef.current = scrollHeight - scrollTop - clientHeight < 100;
+        }}
+      >
         <div className="max-w-4xl mx-auto space-y-6">
           {/* Quick Actions */}
           {messages.length === 0 && !messagesLoading && (
