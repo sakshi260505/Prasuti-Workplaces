@@ -98,7 +98,9 @@ export default function Chat() {
         }
         reconnectAttempts = 0;
         hasShownError = false;
-        ws.send(JSON.stringify({ type: "subscribe_channel", channelId }));
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "subscribe_channel", channelId }));
+        }
       };
 
       ws.onmessage = (event) => {
@@ -187,13 +189,20 @@ export default function Chat() {
   };
 
   const getMessageDateLabel = (date: Date) => {
-    const messageDate = new Date(date);
-    if (isToday(messageDate)) {
-      return "Today";
-    } else if (isYesterday(messageDate)) {
-      return "Yesterday";
-    } else {
-      return format(messageDate, "EEEE, MMMM d");
+    try {
+      const messageDate = new Date(date);
+      if (isNaN(messageDate.getTime())) {
+        return "Unknown Date";
+      }
+      if (isToday(messageDate)) {
+        return "Today";
+      } else if (isYesterday(messageDate)) {
+        return "Yesterday";
+      } else {
+        return format(messageDate, "EEEE, MMMM d");
+      }
+    } catch {
+      return "Unknown Date";
     }
   };
 

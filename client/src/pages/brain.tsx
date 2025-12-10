@@ -78,7 +78,7 @@ export default function Brain() {
 
   const { data: conversations = [], isLoading: conversationsLoading } = useQuery<BrainConversationWithMessages[]>({
     queryKey: ["/api/brain/conversations"],
-    enabled: !!workspace,
+    enabled: !!workspace?.id,
   });
 
   const { data: currentConversation } = useQuery<BrainConversationWithMessages>({

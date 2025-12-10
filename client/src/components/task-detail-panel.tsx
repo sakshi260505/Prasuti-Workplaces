@@ -57,6 +57,16 @@ export function TaskDetailPanel({ taskId, open, onOpenChange }: TaskDetailPanelP
     enabled: !!taskId && open,
   });
 
+  // Reset timer state when task changes
+  useEffect(() => {
+    setIsTimerRunning(false);
+    setCurrentSessionTime(0);
+    if (timerIntervalRef.current) {
+      clearInterval(timerIntervalRef.current);
+      timerIntervalRef.current = null;
+    }
+  }, [taskId]);
+
   // Sync base time with task data (when task loads or timeSpent changes from backend)
   useEffect(() => {
     if (task && !isTimerRunning) {

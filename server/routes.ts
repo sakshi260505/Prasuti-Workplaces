@@ -81,8 +81,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const updateData: { firstName?: string; lastName?: string } = {};
-      if (firstName !== undefined) updateData.firstName = firstName;
-      if (lastName !== undefined) updateData.lastName = lastName;
+      if (firstName !== undefined && firstName.trim() !== "") updateData.firstName = firstName.trim();
+      if (lastName !== undefined && lastName.trim() !== "") updateData.lastName = lastName.trim();
+
+      if (Object.keys(updateData).length === 0) {
+        return res.status(400).json({ message: "At least one non-empty field is required" });
+      }
 
       const user = await storage.updateUser(userId, updateData);
       if (!user) {
@@ -1953,7 +1957,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/workspaces/:workspaceId/workflows", isAuthenticated, async (req: AuthRequest, res) => {
     try {
-      const workflows = await storage.getWorkspaceWorkflows(req.params.workspaceId);
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const workspaceId = req.params.workspaceId;
+      const workspaceMembers = await storage.getWorkspaceMembers(workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
+      const workflows = await storage.getWorkspaceWorkflows(workspaceId);
       res.json(workflows);
     } catch (error) {
       console.error("Error fetching workflows:", error);
@@ -1963,10 +1979,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/workflows/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
       const workflow = await storage.getWorkflow(req.params.id);
       if (!workflow) {
         return res.status(404).json({ message: "Workflow not found" });
       }
+
+      const workspaceMembers = await storage.getWorkspaceMembers(workflow.workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
       res.json(workflow);
     } catch (error) {
       console.error("Error fetching workflow:", error);
@@ -1976,11 +2004,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/workflows/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
-      const data = updateWorkflowSchema.parse(req.body);
-      const workflow = await storage.updateWorkflow(req.params.id, data);
-      if (!workflow) {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const existingWorkflow = await storage.getWorkflow(req.params.id);
+      if (!existingWorkflow) {
         return res.status(404).json({ message: "Workflow not found" });
       }
+
+      const workspaceMembers = await storage.getWorkspaceMembers(existingWorkflow.workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
+      const data = updateWorkflowSchema.parse(req.body);
+      const workflow = await storage.updateWorkflow(req.params.id, data);
       res.json(workflow);
     } catch (error: any) {
       console.error("Error updating workflow:", error);
@@ -1990,6 +2031,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/workflows/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const workflow = await storage.getWorkflow(req.params.id);
+      if (!workflow) {
+        return res.status(404).json({ message: "Workflow not found" });
+      }
+
+      const workspaceMembers = await storage.getWorkspaceMembers(workflow.workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
       await storage.deleteWorkflow(req.params.id);
       res.json({ message: "Workflow deleted" });
     } catch (error) {
@@ -2118,7 +2175,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/workspaces/:workspaceId/scheduled-workflows", isAuthenticated, async (req: AuthRequest, res) => {
     try {
-      const schedules = await storage.getWorkspaceScheduledWorkflows(req.params.workspaceId);
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const workspaceId = req.params.workspaceId;
+      const workspaceMembers = await storage.getWorkspaceMembers(workspaceId);
+      const isMember = workspaceMembers.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied - not a workspace member" });
+      }
+
+      const schedules = await storage.getWorkspaceScheduledWorkflows(workspaceId);
       res.json(schedules);
     } catch (error) {
       console.error("Error fetching scheduled workflows:", error);
@@ -2155,6 +2224,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/scheduled-workflows/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const schedule = await storage.getScheduledWorkflow(req.params.id);
+      if (!schedule) {
+        return res.status(404).json({ message: "Scheduled workflow not found" });
+      }
+
+      const workflow = await storage.getWorkflow(schedule.workflowId);
+      if (workflow) {
+        const workspaceMembers = await storage.getWorkspaceMembers(workflow.workspaceId);
+        const isMember = workspaceMembers.some(m => m.userId === userId);
+        if (!isMember) {
+          return res.status(403).json({ message: "Access denied - not a workspace member" });
+        }
+      }
+
       await storage.deleteScheduledWorkflow(req.params.id);
       res.json({ message: "Scheduled workflow deleted" });
     } catch (error) {

@@ -253,12 +253,12 @@ export default function Tasks() {
 
   const { data: allTasks = [], isLoading: tasksLoading } = useQuery<TaskWithDetails[]>({
     queryKey: ["/api/workspaces", workspace?.id, "all-tasks"],
-    enabled: !!workspace,
+    enabled: !!workspace?.id,
   });
 
   const { data: spaces = [] } = useQuery<Space[]>({
     queryKey: ["/api/workspaces", workspace?.id, "spaces"],
-    enabled: !!workspace,
+    enabled: !!workspace?.id,
   });
 
   const updateTaskMutation = useMutation({

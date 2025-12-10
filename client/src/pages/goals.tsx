@@ -62,7 +62,7 @@ export default function Goals() {
 
   const { data: goals = [], isLoading } = useQuery<GoalWithDetails[]>({
     queryKey: ["/api/workspaces", workspace?.id, "goals"],
-    enabled: !!workspace,
+    enabled: !!workspace?.id,
   });
 
   const createGoalMutation = useMutation({
@@ -74,6 +74,7 @@ export default function Goals() {
         ...data,
         workspaceId: workspace.id,
         targetValue: parsedTargetValue,
+        dueDate: data.dueDate && data.dueDate.trim() !== "" ? data.dueDate : undefined,
       });
     },
     onSuccess: () => {
@@ -106,6 +107,7 @@ export default function Goals() {
       return await apiRequest("PATCH", `/api/goals/${id}`, {
         ...data,
         targetValue: parsedTargetValue,
+        dueDate: data.dueDate && data.dueDate.trim() !== "" ? data.dueDate : null,
       });
     },
     onSuccess: () => {

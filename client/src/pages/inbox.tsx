@@ -28,7 +28,7 @@ export default function Inbox() {
 
   const { data: myTasks = [], isLoading: tasksLoading } = useQuery<TaskWithDetails[]>({
     queryKey: ["/api/workspaces", workspace?.id, "my-tasks"],
-    enabled: !!workspace,
+    enabled: !!workspace?.id,
   });
 
   const toggleTaskMutation = useMutation({

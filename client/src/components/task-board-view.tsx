@@ -285,27 +285,23 @@ export function TaskBoardView({
     // Check if dropped over a column or another task
     let targetStatus: string | null = null;
 
-    // Check if dropped directly on a column
-    const columnElement = document.querySelector(`[data-column-id="${overId}"]`);
-    if (columnElement) {
+    // First check if overId matches a column id directly
+    const matchingColumn = statusColumns.find(col => col.id === overId);
+    if (matchingColumn) {
       targetStatus = overId;
     } else {
-      // Dropped on another task - find its column
+      // Dropped on another task - find its column from our data
       const overTask = tasks.find((t) => t.id === overId);
       if (overTask) {
         targetStatus = overTask.status;
       }
     }
 
-    // If no target found, check closest column
-    if (!targetStatus) {
-      const overElement = document.elementFromPoint(
-        (event.activatorEvent as PointerEvent)?.clientX || 0,
-        (event.activatorEvent as PointerEvent)?.clientY || 0
-      );
-      const closestColumn = overElement?.closest("[data-column-id]");
-      if (closestColumn) {
-        targetStatus = closestColumn.getAttribute("data-column-id");
+    // Fallback: check if the over element has a column id in the DOM
+    if (!targetStatus && over.id) {
+      const overTask = tasks.find((t) => t.id === over.id);
+      if (overTask) {
+        targetStatus = overTask.status;
       }
     }
 

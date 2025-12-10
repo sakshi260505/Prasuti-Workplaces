@@ -90,12 +90,12 @@ export function AppSidebar() {
 
   const { data: spaces = [] } = useQuery<SpaceWithDetails[]>({
     queryKey: ["/api/workspaces", workspace?.id, "spaces"],
-    enabled: !!workspace,
+    enabled: !!workspace?.id,
   });
 
   const { data: myTasks = [] } = useQuery<Task[]>({
     queryKey: ["/api/workspaces", workspace?.id, "my-tasks"],
-    enabled: !!workspace,
+    enabled: !!workspace?.id,
   });
 
   const toggleSpace = (spaceId: string) => {

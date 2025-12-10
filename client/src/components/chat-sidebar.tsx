@@ -42,7 +42,7 @@ export function ChatSidebar() {
 
   const { data: channels = [] } = useQuery<ChatChannel[]>({
     queryKey: ["/api/workspaces", workspace?.id, "chat/channels"],
-    enabled: !!workspace,
+    enabled: !!workspace?.id,
   });
 
   const form = useForm<InsertChatChannel>({

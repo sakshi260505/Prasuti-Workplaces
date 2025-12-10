@@ -47,7 +47,7 @@ export default function Workflows() {
 
   const { data: workflows = [], isLoading } = useQuery<Workflow[]>({
     queryKey: ["/api/workspaces", workspace?.id, "workflows"],
-    enabled: !!workspace,
+    enabled: !!workspace?.id,
   });
 
   const createWorkflowMutation = useMutation({

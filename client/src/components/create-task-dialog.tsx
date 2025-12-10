@@ -91,6 +91,7 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
     if (!open) {
       resetForm();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -117,7 +118,7 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
       priority,
       status,
       dueDate: dueDate || undefined,
-      timeEstimate: timeEstimate ? (isNaN(parseInt(timeEstimate, 10)) ? undefined : parseInt(timeEstimate, 10)) : undefined,
+      timeEstimate: timeEstimate ? (isNaN(parseInt(timeEstimate, 10)) || parseInt(timeEstimate, 10) < 0 ? undefined : parseInt(timeEstimate, 10)) : undefined,
       assigneeIds: selectedAssignees.length > 0 ? selectedAssignees : undefined,
     });
   };
@@ -301,11 +302,11 @@ export function CreateTaskDialog({ open, onOpenChange, listId, workspaceId, pare
                           <Avatar className="h-6 w-6">
                             <AvatarImage src={member.user?.profileImageUrl || ""} />
                             <AvatarFallback className="text-xs">
-                              {getInitials(member.user)}
+                              {member.user ? getInitials(member.user) : "?"}
                             </AvatarFallback>
                           </Avatar>
                           <span className="text-sm flex-1 truncate">
-                            {getUserName(member.user)}
+                            {member.user ? getUserName(member.user) : "Unknown User"}
                           </span>
                         </div>
                       ))
