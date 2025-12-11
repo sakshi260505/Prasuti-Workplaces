@@ -634,6 +634,176 @@ export const taskChecklistItemsRelations = relations(taskChecklistItems, ({ one 
   }),
 }));
 
+// Time entries for detailed time tracking
+export const timeEntries = pgTable("time_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  description: text("description"),
+  duration: integer("duration").notNull(), // in minutes
+  startTime: timestamp("start_time"),
+  endTime: timestamp("end_time"),
+  isBillable: boolean("is_billable").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const timeEntriesRelations = relations(timeEntries, ({ one }) => ({
+  task: one(tasks, {
+    fields: [timeEntries.taskId],
+    references: [tasks.id],
+  }),
+  user: one(users, {
+    fields: [timeEntries.userId],
+    references: [users.id],
+  }),
+}));
+
+// Attachments for tasks
+export const attachments = pgTable("attachments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  fileName: text("file_name").notNull(),
+  fileType: varchar("file_type", { length: 100 }),
+  fileSize: integer("file_size"), // in bytes
+  fileUrl: text("file_url").notNull(), // storage URL or base64 for small files
+  thumbnailUrl: text("thumbnail_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const attachmentsRelations = relations(attachments, ({ one }) => ({
+  task: one(tasks, {
+    fields: [attachments.taskId],
+    references: [tasks.id],
+  }),
+  user: one(users, {
+    fields: [attachments.userId],
+    references: [users.id],
+  }),
+}));
+
+// Notifications
+export const notificationTypeEnum = pgEnum("notification_type", [
+  "task_assigned", "task_due", "task_completed", "comment_added", 
+  "mention", "reminder", "workflow_completed", "goal_progress"
+]);
+
+export const notifications = pgTable("notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  workspaceId: varchar("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  type: notificationTypeEnum("type").notNull(),
+  title: text("title").notNull(),
+  message: text("message"),
+  entityType: varchar("entity_type", { length: 50 }), // task, goal, workflow, etc.
+  entityId: varchar("entity_id"),
+  isRead: boolean("is_read").default(false),
+  readAt: timestamp("read_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const notificationsRelations = relations(notifications, ({ one }) => ({
+  user: one(users, {
+    fields: [notifications.userId],
+    references: [users.id],
+  }),
+  workspace: one(workspaces, {
+    fields: [notifications.workspaceId],
+    references: [workspaces.id],
+  }),
+}));
+
+// Recurring task configuration
+export const recurrenceTypeEnum = pgEnum("recurrence_type", [
+  "daily", "weekly", "biweekly", "monthly", "yearly", "custom"
+]);
+
+export const recurringTasks = pgTable("recurring_tasks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  recurrenceType: recurrenceTypeEnum("recurrence_type").notNull(),
+  interval: integer("interval").default(1), // every N days/weeks/etc
+  daysOfWeek: integer("days_of_week").array(), // 0-6 for weekly recurrence
+  dayOfMonth: integer("day_of_month"), // 1-31 for monthly
+  monthOfYear: integer("month_of_year"), // 1-12 for yearly
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date"), // null for infinite
+  lastGeneratedAt: timestamp("last_generated_at"),
+  nextDueAt: timestamp("next_due_at"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const recurringTasksRelations = relations(recurringTasks, ({ one }) => ({
+  task: one(tasks, {
+    fields: [recurringTasks.taskId],
+    references: [tasks.id],
+  }),
+}));
+
+// Comment reactions (emoji reactions)
+export const commentReactions = pgTable("comment_reactions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  commentId: varchar("comment_id").notNull().references(() => comments.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  emoji: varchar("emoji", { length: 20 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const commentReactionsRelations = relations(commentReactions, ({ one }) => ({
+  comment: one(comments, {
+    fields: [commentReactions.commentId],
+    references: [comments.id],
+  }),
+  user: one(users, {
+    fields: [commentReactions.userId],
+    references: [users.id],
+  }),
+}));
+
+// Task watchers - users following a task
+export const taskWatchers = pgTable("task_watchers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const taskWatchersRelations = relations(taskWatchers, ({ one }) => ({
+  task: one(tasks, {
+    fields: [taskWatchers.taskId],
+    references: [tasks.id],
+  }),
+  user: one(users, {
+    fields: [taskWatchers.userId],
+    references: [users.id],
+  }),
+}));
+
+// Reminders
+export const reminders = pgTable("reminders", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  reminderAt: timestamp("reminder_at").notNull(),
+  message: text("message"),
+  isSent: boolean("is_sent").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const remindersRelations = relations(reminders, ({ one }) => ({
+  task: one(tasks, {
+    fields: [reminders.taskId],
+    references: [tasks.id],
+  }),
+  user: one(users, {
+    fields: [reminders.userId],
+    references: [users.id],
+  }),
+}));
+
 // Activity log for tracking changes
 export const activityLog = pgTable("activity_log", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -811,6 +981,105 @@ export type ChecklistItem = typeof taskChecklistItems.$inferSelect;
 export type TaskDependency = typeof taskDependencies.$inferSelect;
 export type WorkspaceMember = typeof workspaceMembers.$inferSelect;
 
+// Time entry schemas and types
+export const insertTimeEntrySchema = createInsertSchema(timeEntries).pick({
+  taskId: true,
+  description: true,
+  duration: true,
+  startTime: true,
+  endTime: true,
+  isBillable: true,
+});
+
+export type InsertTimeEntry = z.infer<typeof insertTimeEntrySchema>;
+export type TimeEntry = typeof timeEntries.$inferSelect;
+
+export type TimeEntryWithDetails = TimeEntry & {
+  user: User;
+  task: Task;
+};
+
+// Attachment schemas and types
+export const insertAttachmentSchema = createInsertSchema(attachments).pick({
+  taskId: true,
+  fileName: true,
+  fileType: true,
+  fileSize: true,
+  fileUrl: true,
+  thumbnailUrl: true,
+});
+
+export type InsertAttachment = z.infer<typeof insertAttachmentSchema>;
+export type Attachment = typeof attachments.$inferSelect;
+
+export type AttachmentWithUser = Attachment & {
+  user: User;
+};
+
+// Notification schemas and types
+export const insertNotificationSchema = createInsertSchema(notifications).pick({
+  workspaceId: true,
+  type: true,
+  title: true,
+  message: true,
+  entityType: true,
+  entityId: true,
+});
+
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type Notification = typeof notifications.$inferSelect;
+
+// Recurring task schemas and types
+export const insertRecurringTaskSchema = createInsertSchema(recurringTasks).pick({
+  taskId: true,
+  recurrenceType: true,
+  interval: true,
+  daysOfWeek: true,
+  dayOfMonth: true,
+  monthOfYear: true,
+  startDate: true,
+  endDate: true,
+  isActive: true,
+});
+
+export type InsertRecurringTask = z.infer<typeof insertRecurringTaskSchema>;
+export type RecurringTask = typeof recurringTasks.$inferSelect;
+
+export type RecurringTaskWithDetails = RecurringTask & {
+  task: Task;
+};
+
+// Comment reaction schemas and types
+export const insertCommentReactionSchema = createInsertSchema(commentReactions).pick({
+  commentId: true,
+  emoji: true,
+});
+
+export type InsertCommentReaction = z.infer<typeof insertCommentReactionSchema>;
+export type CommentReaction = typeof commentReactions.$inferSelect;
+
+export type CommentReactionWithUser = CommentReaction & {
+  user: User;
+};
+
+// Task watcher schemas and types
+export const insertTaskWatcherSchema = createInsertSchema(taskWatchers).pick({
+  taskId: true,
+});
+
+export type InsertTaskWatcher = z.infer<typeof insertTaskWatcherSchema>;
+export type TaskWatcher = typeof taskWatchers.$inferSelect;
+
+// Reminder schemas and types
+export const insertReminderSchema = createInsertSchema(reminders).pick({
+  taskId: true,
+  reminderAt: true,
+  message: true,
+});
+
+export type InsertReminder = z.infer<typeof insertReminderSchema>;
+export type Reminder = typeof reminders.$inferSelect;
+
 export type InsertTaskAssignee = z.infer<typeof insertTaskAssigneeSchema>;
 export type TaskAssignee = typeof taskAssignees.$inferSelect;
 
@@ -829,17 +1098,27 @@ export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
 export type ChatMessage = typeof chatMessages.$inferSelect;
 
 // Extended types with relations for frontend use
+export type CommentWithReactions = Comment & {
+  user: User;
+  reactions?: CommentReaction[];
+};
+
 export type TaskWithDetails = Task & {
   assignee?: User | null;
   assignees?: (TaskAssignee & { user: User })[];
   creator: User;
   tags?: (Tag & { taskTags: any })[];
   subtasks?: Task[];
-  comments?: (Comment & { user: User })[];
+  comments?: CommentWithReactions[];
   customFieldValues?: (CustomFieldValue & { customField: CustomField })[];
   checklistItems?: ChecklistItem[];
   dependencies?: TaskDependency[];
   dependentTasks?: TaskDependency[];
+  attachments?: AttachmentWithUser[];
+  timeEntries?: TimeEntryWithDetails[];
+  watchers?: (TaskWatcher & { user: User })[];
+  reminders?: Reminder[];
+  recurrence?: RecurringTask | null;
 };
 
 export type ListWithTasks = List & {

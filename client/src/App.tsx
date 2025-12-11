@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -7,6 +8,10 @@ import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/s
 import { AppSidebar } from "@/components/app-sidebar";
 import { useAuth } from "@/hooks/useAuth";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { CommandPalette } from "@/components/command-palette";
+import { NotificationsDropdown } from "@/components/notifications-dropdown";
+import { Button } from "@/components/ui/button";
+import { Search } from "lucide-react";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import Home from "@/pages/home";
@@ -107,8 +112,8 @@ function Router() {
 
 function AppContent() {
   const { isAuthenticated } = useAuth();
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 
-  // Sidebar width configuration
   const style = {
     "--sidebar-width": "15rem",
     "--sidebar-width-icon": "3rem",
@@ -123,7 +128,20 @@ function AppContent() {
             <SidebarInset className="flex flex-col flex-1">
               <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
                 <SidebarTrigger data-testid="button-sidebar-toggle" />
-                <div className="ml-auto">
+                <Button
+                  variant="outline"
+                  className="ml-4 flex-1 max-w-md justify-start text-muted-foreground gap-2"
+                  onClick={() => setCommandPaletteOpen(true)}
+                  data-testid="button-search"
+                >
+                  <Search className="h-4 w-4" />
+                  <span className="hidden sm:inline">Search or type a command...</span>
+                  <kbd className="pointer-events-none ml-auto inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+                    <span className="text-xs">⌘</span>K
+                  </kbd>
+                </Button>
+                <div className="ml-auto flex items-center gap-2">
+                  <NotificationsDropdown />
                   <ThemeToggle />
                 </div>
               </header>
@@ -132,6 +150,7 @@ function AppContent() {
               </div>
             </SidebarInset>
           </div>
+          <CommandPalette open={commandPaletteOpen} onOpenChange={setCommandPaletteOpen} />
         </SidebarProvider>
       ) : (
         <Router />
